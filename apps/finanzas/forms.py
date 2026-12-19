@@ -13,13 +13,8 @@ class ItemForm(PeriodoForm):
     tipo = forms.ChoiceField(choices=Item.Tipo.choices)
 
 
-class CostoForm(PeriodoForm):
-    item = forms.ModelChoiceField(queryset=Item.objects.none(), label="Ítem")
+class CostoForm(forms.Form):
     monto = forms.IntegerField(min_value=0, label="Valor mensual (COP)")
-
-    def __init__(self, *args, usuario, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["item"].queryset = Item.objects.filter(usuario=usuario, tipo=Item.Tipo.FIJO)
 
 
 class IngresoForm(PeriodoForm):

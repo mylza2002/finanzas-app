@@ -1,6 +1,7 @@
 from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import login_required
+from django.http import Http404, HttpResponseNotAllowed
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -59,33 +60,40 @@ def inicio(request):
 def costos(request):
     anio, mes = _periodo(request)
     contexto = {"anio": anio, "mes": mes, "lineas": detalle_mes(request.user, anio, mes)}
-    contexto.update(
-        item_form=ItemForm(initial={"anio": anio, "mes": mes}),
-        costo_form=CostoForm(usuario=request.user, initial={"anio": anio, "mes": mes}),
-    )
     if request.method == "POST":
-        if request.POST.get("accion") == "crear_item":
-            form = ItemForm(request.POST)
-            if form.is_valid():
-                try:
-                    crear_item(request.user, form.cleaned_data["nombre"], form.cleaned_data["tipo"], anio, mes)
-                except ReglaDeNegocio as exc:
-                    form.add_error(None, str(exc))
-                else:
-                    return _periodo_redirect("costos", anio, mes)
-        else:
-            form = CostoForm(request.POST, usuario=request.user)
-            if form.is_valid():
-                try:
-                    fijar_costo(
-                        form.cleaned_data["item"], anio, mes, form.cleaned_data["monto"]
-                    )
-                except ReglaDeNegocio as exc:
-                    form.add_error(None, str(exc))
-                else:
-                    return _periodo_redirect("costos", anio, mes)
+        form = ItemForm(request.POST)
+        if form.is_valid():
+            try:
+                crear_item(request.user, form.cleaned_data["nombre"], form.cleaned_data["tipo"], anio, mes)
+            except ReglaDeNegocio as exc:
+                form.add_error(None, str(exc))
+            else:
+                return _periodo_redirect("costos", anio, mes)
         return _render_form(request, "costos.html", contexto, form, 422)
+    contexto["item_form"] = ItemForm(initial={"anio": anio, "mes": mes})
     return render(request, "costos.html", contexto)
+
+
+@login_required
+def fijar_costo_view(request, item_id, anio, mes):
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    item = Item.objects.filter(usuario=request.user, pk=item_id).first()
+    if item is None:
+        raise Http404
+    form = CostoForm(request.POST)
+    contexto = {"anio": anio, "mes": mes, "lineas": detalle_mes(request.user, anio, mes)}
+    if form.is_valid():
+        try:
+            fijar_costo(item, anio, mes, form.cleaned_data["monto"])
+        except ReglaDeNegocio as exc:
+            form.add_error(None, str(exc))
+        else:
+            return _periodo_redirect("costos", anio, mes)
+    contexto["costo_form"] = form
+    contexto["costo_error_item"] = item_id
+    contexto["item_form"] = ItemForm(initial={"anio": anio, "mes": mes})
+    return render(request, "costos.html", contexto, status=422)
 
 
 @login_required
@@ -139,17 +147,25 @@ def gastos(request):
     anio, mes = _periodo(request)
     movimientos = request.user.movimientos.filter(anio=anio, mes=mes).select_related("item").order_by("-id")
     contexto = {"anio": anio, "mes": mes, "movimientos": movimientos}
-    if request.method == "POST":
-        form = GastoForm(request.POST, usuario=request.user)
-        if form.is_valid():
-            try:
-                datos = {key: value for key, value in form.cleaned_data.items() if key not in {"anio", "mes"}}
-                registrar_movimiento(request.user, anio=anio, mes=mes, **datos)
-            except ReglaDeNegocio as exc:
-                form.add_error(None, str(exc))
-            else:
-                return _periodo_redirect("gastos", anio, mes)
-        return _render_form(request, "gastos.html", contexto, form, 422)
     return _render_form(
         request, "gastos.html", contexto, GastoForm(usuario=request.user, initial={"anio": anio, "mes": mes})
     )
+
+
+@login_required
+def registrar_gasto_view(request):
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    anio, mes = _periodo(request)
+    form = GastoForm(request.POST, usuario=request.user)
+    if form.is_valid():
+        try:
+            datos = {key: value for key, value in form.cleaned_data.items() if key not in {"anio", "mes"}}
+            registrar_movimiento(request.user, anio=anio, mes=mes, **datos)
+        except ReglaDeNegocio as exc:
+            form.add_error(None, str(exc))
+        else:
+            return _periodo_redirect("gastos", anio, mes)
+    movimientos = request.user.movimientos.filter(anio=anio, mes=mes).select_related("item").order_by("-id")
+    contexto = {"anio": anio, "mes": mes, "movimientos": movimientos}
+    return _render_form(request, "gastos.html", contexto, form, 422)

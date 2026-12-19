@@ -22,6 +22,7 @@
             <a href="{% url 'costos' %}">Costos</a>
             <a href="{% url 'ingresos' %}">Ingresos</a>
             <a href="{% url 'gastos' %}">Gastos</a>
+            <a class="button button-primary" href="{% url 'gastos' %}">+ Gasto</a>
           </nav>
           <form action="{% url 'logout' %}" method="post">
             {% csrf_token %}

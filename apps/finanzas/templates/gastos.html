@@ -11,7 +11,7 @@
       {% else %}<p class="muted">Aún no tienes gastos registrados.</p>{% endif %}
     </section>
     <section class="card"><h2>Agrega un gasto</h2>
-      <form class="form-stack" method="post" action="{% url 'gastos' %}?anio={{ anio }}&amp;mes={{ mes }}">{% csrf_token %}<input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="mes" value="{{ mes }}">
+      <form class="form-stack" method="post" action="{% url 'registrar_gasto' %}?anio={{ anio }}&amp;mes={{ mes }}">{% csrf_token %}<input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="mes" value="{{ mes }}">
         {% if form.errors %}<div class="form-error">{{ form.non_field_errors }}{% for field in form %}{{ field.errors }}{% endfor %}</div>{% endif %}
         <label for="id_item">Destino</label>{{ form.item }}
         <label for="id_descripcion">Descripción</label><input id="id_descripcion" name="descripcion" maxlength="200" value="{{ request.POST.descripcion }}" placeholder="Ej. Mercado">

@@ -66,6 +66,10 @@ button, input { font: inherit; }
 .record-list li:last-child { border-bottom: 0; }
 .record-list li span { display: grid; }
 .record-list small { font-size: .85rem; }
+.cost-entry { display: grid !important; justify-items: end; gap: .45rem; }
+.inline-form { display: flex; flex-wrap: wrap; justify-content: end; gap: .35rem; }
+.inline-form input { width: 9rem; padding: .4rem; border: 1px solid var(--border); border-radius: .4rem; background: var(--surface); color: var(--text); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .card { padding: 1.5rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--surface); }
 .auth-card { width: min(100%, 28rem); margin: 4vh auto; }
 .welcome-card { max-width: 44rem; margin: 0 auto; }

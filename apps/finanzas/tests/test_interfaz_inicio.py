@@ -31,14 +31,17 @@ class InterfazInicioTests(TestCase):
 
     def test_flujo_crea_item_costo_ingreso_y_gasto(self):
         response = self.client.post(
-            reverse("costos"),
+            reverse("crear_item"),
             {**self.periodo, "accion": "crear_item", "nombre": "Internet", "tipo": "fijo"},
         )
         self.assertRedirects(response, "/costos/?anio=2026&mes=3")
         item = Item.objects.get(usuario=self.usuario)
         self.assertTrue(ItemPeriodo.objects.filter(item=item, desde=date(2026, 3, 1)).exists())
 
-        self.client.post(reverse("costos"), {**self.periodo, "item": item.id, "monto": 95_000})
+        self.client.post(
+            reverse("fijar_costo", args=(item.id, 2026, 3)),
+            {"monto": 95_000},
+        )
         self.assertTrue(CostoMensual.objects.filter(item=item, anio=2026, mes=3, monto=95_000).exists())
 
         response = self.client.post(
@@ -49,7 +52,7 @@ class InterfazInicioTests(TestCase):
         self.assertTrue(Ingreso.objects.filter(usuario=self.usuario, monto=2_500_000).exists())
 
         self.client.post(
-            reverse("gastos"),
+            reverse("registrar_gasto"),
             {**self.periodo, "item": "", "descripcion": "Transporte", "monto": 12_000},
         )
         self.assertTrue(Movimiento.objects.filter(usuario=self.usuario, item=None, monto=12_000).exists())
@@ -57,7 +60,7 @@ class InterfazInicioTests(TestCase):
         variable = Item.objects.create(usuario=self.usuario, nombre="Mercado", tipo=Item.Tipo.VARIABLE)
         ItemPeriodo.objects.create(item=variable, desde=date(2026, 1, 1))
         self.client.post(
-            reverse("gastos"),
+            reverse("registrar_gasto"),
             {**self.periodo, "item": variable.id, "descripcion": "Fruta", "monto": 30_000},
         )
         self.assertTrue(Movimiento.objects.filter(usuario=self.usuario, item=variable, monto=30_000).exists())
@@ -70,7 +73,7 @@ class InterfazInicioTests(TestCase):
         respuesta = self.client.get(reverse("gastos"), self.periodo)
         self.assertNotContains(respuesta, "Privado")
         respuesta = self.client.post(
-            reverse("gastos"),
+            reverse("registrar_gasto"),
             {**self.periodo, "item": item.id, "descripcion": "Prueba", "monto": 100},
         )
         self.assertEqual(respuesta.status_code, 422)

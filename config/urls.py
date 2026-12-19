@@ -16,7 +16,11 @@ urlpatterns = [
     path("accounts/login/", auth_views.LoginView.as_view(template_name="registration/login.html"), name="login"),
     path("accounts/logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("", finanzas_views.inicio, name="inicio"),
+    path("resumen/", finanzas_views.inicio, name="resumen"),
     path("costos/", finanzas_views.costos, name="costos"),
+    path("items/", finanzas_views.costos, name="crear_item"),
+    path("costos/<int:item_id>/<int:anio>/<int:mes>/costo/", finanzas_views.fijar_costo_view, name="fijar_costo"),
     path("ingresos/", finanzas_views.ingresos, name="ingresos"),
     path("gastos/", finanzas_views.gastos, name="gastos"),
+    path("movimientos/", finanzas_views.registrar_gasto_view, name="registrar_gasto"),
 ]
