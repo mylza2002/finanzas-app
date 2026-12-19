@@ -1,0 +1,126 @@
+"""Modelo de datos. Dinero = enteros en pesos (BigIntegerField). Los meses se guardan como
+(anio, mes 1..12); los períodos de actividad usan el primer día del mes (DateField)."""
+
+from django.conf import settings
+from django.db import models
+from django.db.models import F, Q
+from django.db.models.functions import Lower
+
+
+class Item(models.Model):
+    class Tipo(models.TextChoices):
+        FIJO = "fijo", "Fijo"
+        VARIABLE = "variable", "Variable"
+
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="items")
+    nombre = models.CharField(max_length=120)
+    tipo = models.CharField(max_length=10, choices=Tipo.choices, default=Tipo.FIJO)
+    redondeado = models.BigIntegerField(default=0, help_text='Columna "Valores redondeados" del Excel')
+    orden = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["orden", "id"]
+        constraints = [models.UniqueConstraint(Lower("nombre"), "usuario", name="uq_item_usuario_nombre_ci")]
+
+    def __str__(self):
+        return self.nombre
+
+
+class ItemPeriodo(models.Model):
+    """Meses en los que un ítem está activo: [desde, hasta] inclusivo; hasta nulo = sin fin."""
+
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="periodos")
+    desde = models.DateField()
+    hasta = models.DateField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["desde"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(hasta__isnull=True) | Q(hasta__gte=F("desde")), name="ck_periodo_hasta_ge_desde"
+            )
+        ]
+        # En PostgreSQL se añade además una restricción EXCLUDE contra traslapes (migración 0002).
+
+    def __str__(self):
+        return (
+            f"{self.item} · {self.desde:%Y-%m} a {self.hasta:%Y-%m}"
+            if self.hasta
+            else f"{self.item} · {self.desde:%Y-%m} en adelante"
+        )
+
+
+class CostoMensual(models.Model):
+    """Costo y marca de pago de un ítem en un mes. Para ítems variables `monto` se ignora
+    (el costo es la suma de sus movimientos); `pagado` aplica a todos."""
+
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="costos")
+    anio = models.PositiveSmallIntegerField()
+    mes = models.PositiveSmallIntegerField()
+    monto = models.BigIntegerField(default=0)
+    pagado = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["item", "anio", "mes"], name="uq_costo_item_anio_mes"),
+            models.CheckConstraint(condition=Q(mes__gte=1, mes__lte=12), name="ck_costo_mes"),
+            models.CheckConstraint(condition=Q(monto__gte=0), name="ck_costo_monto"),
+        ]
+        indexes = [models.Index(fields=["anio", "mes"])]
+
+    def __str__(self):
+        return f"{self.item} · {self.anio}-{self.mes:02d}"
+
+
+class Movimiento(models.Model):
+    """Gasto individual con descripción. item NULL = categoría «Adicional»."""
+
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="movimientos")
+    item = models.ForeignKey(Item, null=True, blank=True, on_delete=models.PROTECT, related_name="movimientos")
+    anio = models.PositiveSmallIntegerField()
+    mes = models.PositiveSmallIntegerField()
+    descripcion = models.CharField(max_length=200, blank=True)
+    monto = models.BigIntegerField()
+    ocurrido_en = models.DateTimeField(null=True, blank=True, help_text="Momento real de la compra (offline)")
+    client_uuid = models.UUIDField(null=True, blank=True, help_text="Idempotencia de la sincronización offline")
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(mes__gte=1, mes__lte=12), name="ck_mov_mes"),
+            models.CheckConstraint(condition=Q(monto__gt=0), name="ck_mov_monto"),
+            models.UniqueConstraint(
+                fields=["usuario", "client_uuid"],
+                condition=Q(client_uuid__isnull=False),
+                name="uq_mov_usuario_client_uuid",
+            ),
+        ]
+        indexes = [models.Index(fields=["usuario", "anio", "mes"]), models.Index(fields=["item", "anio", "mes"])]
+
+    def __str__(self):
+        destino = self.item or "Adicional"
+        return f"{self.descripcion or destino} · {self.anio}-{self.mes:02d} · {self.monto}"
+
+
+class Ingreso(models.Model):
+    class Categoria(models.TextChoices):
+        SUELDO = "sueldo", "Sueldo"
+        ADICIONAL = "adicional", "Adicional"
+        DESCUENTO = "descuento", "Descuento"
+
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ingresos")
+    anio = models.PositiveSmallIntegerField()
+    mes = models.PositiveSmallIntegerField()
+    categoria = models.CharField(max_length=10, choices=Categoria.choices)
+    descripcion = models.CharField(max_length=200, blank=True)
+    monto = models.BigIntegerField(help_text="Siempre positivo; el descuento se resta al calcular")
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(mes__gte=1, mes__lte=12), name="ck_ing_mes"),
+            models.CheckConstraint(condition=Q(monto__gt=0), name="ck_ing_monto"),
+        ]
+        indexes = [models.Index(fields=["usuario", "anio", "mes"])]
+
+    def __str__(self):
+        return f"{self.get_categoria_display()} · {self.anio}-{self.mes:02d} · {self.monto}"

@@ -1,0 +1,61 @@
+:root {
+  color-scheme: light;
+  --page: #f6f5f1;
+  --surface: #fff;
+  --text: #1d2320;
+  --muted: #6b746f;
+  --border: #e3e1da;
+  --accent: #1f7a5a;
+  --danger: #a92d24;
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #141816;
+  --surface: #1c211f;
+  --text: #e8ece9;
+  --muted: #98a39d;
+  --border: #2c3330;
+  --accent: #4cc79a;
+  --danger: #ff7b6b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] {
+    color-scheme: dark;
+    --page: #141816;
+    --surface: #1c211f;
+    --text: #e8ece9;
+    --muted: #98a39d;
+    --border: #2c3330;
+    --accent: #4cc79a;
+    --danger: #ff7b6b;
+  }
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--page); color: var(--text); }
+button, input { font: inherit; }
+.site-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem max(1rem, calc((100vw - 64rem) / 2)); border-bottom: 1px solid var(--border); }
+.brand { color: var(--text); font-size: 1.2rem; font-weight: 700; text-decoration: none; }
+.header-actions { display: flex; align-items: center; gap: .5rem; }
+.header-actions form { margin: 0; }
+.page-content { width: min(100% - 2rem, 64rem); margin: 2rem auto; }
+.card { padding: 1.5rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--surface); }
+.auth-card { width: min(100%, 28rem); margin: 4vh auto; }
+.welcome-card { max-width: 44rem; margin: 0 auto; }
+.muted { color: var(--muted); }
+.form-stack { display: grid; gap: .65rem; }
+.form-stack input { width: 100%; padding: .65rem .75rem; border: 1px solid var(--border); border-radius: .4rem; background: var(--surface); color: var(--text); }
+.button { padding: .55rem .8rem; border: 1px solid transparent; border-radius: .45rem; cursor: pointer; }
+.button-primary { background: var(--accent); color: #fff; font-weight: 650; }
+.button-secondary { border-color: var(--border); background: var(--surface); color: var(--text); }
+.form-error { color: var(--danger); }
+.messages { padding: 0; list-style: none; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+@media (max-width: 32rem) {
+  .site-header { align-items: flex-start; flex-direction: column; }
+  .header-actions { width: 100%; justify-content: space-between; }
+}
