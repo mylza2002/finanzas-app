@@ -32,8 +32,8 @@ def libro(ruta):
     cm["A2"] = "Arriendo"
     gs["A2"] = "Arriendo"
     gs["B2"] = 900_000
-    cm["A3"] = "Mercado"
-    gs["A3"] = "Mercado"
+    cm["A3"] = "Variable"
+    gs["A3"] = "Variable"
     cm["A4"] = "Total"
     for m in range(1, 13):
         cm.cell(2, 1 + m, 900_000)
@@ -43,11 +43,11 @@ def libro(ruta):
     gm = wb.create_sheet("Gastos por mes")
     gm.append(["Mes", "Ítem", "Monto", "Costo", "Total"])
     for f in (
-        ["Enero ", "Mercado", 250_000],
-        ["Febrero-", "Mercado", None, 100_000],
-        ["x", "Mercado", 999],
-        ["???", "Mercado", 10],
-        ["Marzo", "Desconocido", 10],
+        ["Enero ", "Variable", 250_000],
+        ["Febrero-", "Variable", None, 100_000],
+        ["x", "Variable", 999],
+        ["???", "Variable", 10],
+        ["Marzo", "Inexistente", 10],
     ):
         gm.append(f)
     am = wb.create_sheet("Adicionales por mes")
@@ -68,9 +68,9 @@ class ImportadorTests(Base):
             libro(ruta)
             inf = importar(ruta, self.u, 2026)
         self.assertEqual((inf.items, inf.costos, inf.pagos), (2, 24, 11))
-        self.assertEqual(Item.objects.get(nombre="Mercado").tipo, "variable")
+        self.assertEqual(Item.objects.get(nombre="Variable").tipo, "variable")
         self.assertEqual((inf.movimientos, inf.ignoradas, len(inf.pendientes)), (3, 1, 4))
-        self.assertEqual(Movimiento.objects.filter(item__nombre="Mercado").count(), 2)
+        self.assertEqual(Movimiento.objects.filter(item__nombre="Variable").count(), 2)
         self.assertEqual(inf.ingresos, 15)
         self.assertEqual(Ingreso.objects.get(categoria="descuento").monto, 200_000)
 

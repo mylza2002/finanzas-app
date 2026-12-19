@@ -12,7 +12,7 @@ from .base import Base
 
 class ConversionTests(Base):
     def test_fijar_costo_rechaza_variables_y_montos_negativos(self):
-        fijo, variable = self.item("Arriendo"), self.item("Mercado", "variable")
+        fijo, variable = self.item("Costo fijo"), self.item("Variable", "variable")
 
         for item, monto in ((variable, 100), (fijo, -1)):
             with self.subTest(item=item.nombre, monto=monto), self.assertRaises(ReglaDeNegocio):
@@ -38,7 +38,7 @@ class AniosTests(Base):
         self.assertEqual(preparar_anio(self.u, 2027), 0)
 
     def test_preparar_anio_copia_fijos_sin_pagos_ni_variables(self):
-        a, v = self.item("Arriendo"), self.item("Mercado", "variable")
+        a, v = self.item("Costo fijo"), self.item("Variable", "variable")
         fijar_costo(a, 2026, 5, 900_000)
         marcar_pago(a, 2026, 5, True)
         self.assertEqual(preparar_anio(self.u, 2027), 1)

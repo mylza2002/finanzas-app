@@ -3,8 +3,9 @@
 App web (PWA) para llevar ingresos, costos, pagos y gastos por mes y año. Reemplaza un Excel personal. **Estado:** F1 (entorno, acceso y plantilla base); las pantallas de finanzas, PWA, sincronización offline y despliegue siguen pendientes. La importación del Excel es opcional.
 
 ## Empezar
-```bash
-python3.12 -m venv .venv && source .venv/bin/activate
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
 python manage.py migrate
 python manage.py createsuperuser
