@@ -1,3 +1,10 @@
+from datetime import date
+from unittest import skipUnless
+
+from django.db import IntegrityError, connection, transaction
+from django.test import TestCase
+
+from ..models import ItemPeriodo
 from ..services.errores import ReglaDeNegocio
 from ..services.periodos import activar, activo_en, archivar, crear_item
 from .base import Base
@@ -41,3 +48,20 @@ class PeriodosTests(Base):
         archivar(i, 2026, 1)
         with self.assertRaises(ReglaDeNegocio):
             crear_item(self.u, "mercado", "fijo", 2026, 5)
+
+
+@skipUnless(connection.vendor == "postgresql", "La restricción EXCLUDE solo existe en PostgreSQL")
+class PeriodoExclusionPostgreSQLTests(TestCase):
+    """Verifica la exclusión real de PostgreSQL; SQLite no instala esa restricción."""
+
+    def test_mismo_item_rechaza_periodos_traslapados(self):
+        from django.contrib.auth import get_user_model
+
+        from ..models import Item
+
+        usuario = get_user_model().objects.create_user("periodos", password="test")
+        item = Item.objects.create(usuario=usuario, nombre="Vivienda")
+        ItemPeriodo.objects.create(item=item, desde=date(2026, 1, 1), hasta=date(2026, 6, 1))
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            ItemPeriodo.objects.create(item=item, desde=date(2026, 5, 1), hasta=date(2026, 9, 1))
