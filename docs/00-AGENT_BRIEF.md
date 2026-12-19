@@ -6,7 +6,7 @@
 Eres el responsable técnico de **Finanzas**: una app web instalable (PWA) para llevar ingresos, costos, pagos y gastos por mes y año, que reemplaza un Excel personal (`Finanzas_2026.xlsx`). Debe ser **estable, escalable y documentada**. Ya existe un prototipo funcional en el navegador (`referencia/prototipo_finanzas.html`) y un PDF con cada pantalla y sus anotaciones (`referencia/Finanzas_prototipo_y_notas_de_desarrollo.pdf`). **Son la especificación visual y funcional**: replica su comportamiento.
 
 ## Qué ya existe (verificado)
-Esqueleto Django 5.2 con: modelos (`apps/finanzas/models.py`), capa de servicios con las reglas de negocio (`services/`), importador del Excel (`importador/excel.py` + comando `importar_excel`), migraciones (incluida restricción EXCLUDE solo PostgreSQL) y **19 pruebas que pasan** (`python manage.py test`). No hay aún vistas, plantillas, API, PWA ni despliegue.
+Proyecto Django 5.2 con modelos (`apps/finanzas/models.py`), reglas de negocio en `services/`, importador opcional del Excel (`importador/excel.py` + comando `importar_excel`), migraciones (incluida restricción EXCLUDE solo PostgreSQL) y entorno F1 con Docker, PostgreSQL, CI, login/logout, plantilla base y `/salud/`. La suite tiene 27 pruebas en PostgreSQL; la prueba de exclusión se omite en SQLite. El alcance de F2 es el inicio desde cero con estados vacíos y creación guiada. Python objetivo: 3.12.
 
 ## Qué debes construir (ver `docs/10-plan-backlog.md`)
 F1 entorno y CI → F2 datos iniciales (importación del Excel **opcional** o inicio desde cero) → F3 pantallas (Resumen, Costos y pagos, Ingresos) → F4 PWA instalable → F5 registro de gastos sin conexión con sincronización → F6 endurecimiento y despliegue.
