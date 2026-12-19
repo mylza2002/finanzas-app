@@ -30,7 +30,7 @@ class AccesoTests(TestCase):
         )
 
         self.assertRedirects(response, reverse("inicio"))
-        self.assertContains(self.client.get(reverse("inicio")), "Bienvenido a Finanzas")
+        self.assertContains(self.client.get(reverse("inicio")), "Empieza registrando tus ingresos y tus costos")
 
         response = self.client.post(reverse("logout"))
 

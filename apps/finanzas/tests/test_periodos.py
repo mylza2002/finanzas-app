@@ -49,6 +49,10 @@ class PeriodosTests(Base):
         with self.assertRaises(ReglaDeNegocio):
             crear_item(self.u, "mercado", "fijo", 2026, 5)
 
+    def test_tipo_item_invalido_se_rechaza(self):
+        with self.assertRaises(ReglaDeNegocio):
+            crear_item(self.u, "Vivienda", "otro", 2026, 1)
+
 
 @skipUnless(connection.vendor == "postgresql", "La restricción EXCLUDE solo existe en PostgreSQL")
 class PeriodoExclusionPostgreSQLTests(TestCase):

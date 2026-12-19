@@ -24,6 +24,8 @@ def crear_item(usuario, nombre: str, tipo: str, anio: int, mes: int, redondeado:
     nombre = nombre.strip()
     if not nombre:
         raise ReglaDeNegocio("El nombre es obligatorio")
+    if tipo not in Item.Tipo.values:
+        raise ReglaDeNegocio("Tipo de ítem inválido")
     if Item.objects.filter(usuario=usuario, nombre__iexact=nombre).exists():
         raise ReglaDeNegocio("Ya existe un ítem con ese nombre (incluso archivado): actívalo o usa otro nombre")
     item = Item.objects.create(usuario=usuario, nombre=nombre, tipo=tipo, redondeado=redondeado)

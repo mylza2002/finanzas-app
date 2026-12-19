@@ -24,6 +24,7 @@ CI ejecuta estos chequeos en Python 3.12 y PostgreSQL 16. Las pruebas unitarias 
 ## Reglas
 - Escribir primero la prueba de la regla; casos límite: mes 1 y 12, cambio de año, ítem inactivo, meses sin datos, montos grandes (BigInt).
 - Las pruebas corren en SQLite (rápidas); **además** en PostgreSQL en CI (restricción EXCLUDE, `Lower()` único).
+- `test_periodos.py` contiene una prueba que solo se ejecuta en PostgreSQL y comprueba que la restricción EXCLUDE rechaza dos períodos traslapados del mismo ítem.
 - Añadir una prueba de «no hay `float` en montos» y de aislamiento por usuario en cada vista nueva.
 - Datos de prueba sintéticos; nunca el Excel real en el repo.
 ## Definición de hecho de un PR

@@ -1,6 +1,6 @@
 # Finanzas
 
-App web (PWA) para llevar ingresos, costos, pagos y gastos por mes y año. Reemplaza un Excel personal. **Estado:** F1 (entorno, acceso y plantilla base); las pantallas de finanzas, PWA, sincronización offline y despliegue siguen pendientes. La importación del Excel es opcional.
+App web (PWA) para llevar ingresos, costos, pagos y gastos por mes y año. **Estado:** F2 en desarrollo sobre `f2-inicio-desde-cero`: el alcance es comenzar sin Excel, con estados vacíos guiados y formularios para ítems, costos, ingresos y gastos. PWA, sincronización offline y despliegue siguen pendientes. La importación del Excel es opcional.
 
 ## Empezar
 ```powershell
@@ -22,7 +22,7 @@ docker compose up --build
 
 En otra terminal, crea la primera cuenta con `docker compose exec web python manage.py createsuperuser`. Abre <http://localhost:8000/accounts/login/>. `/salud/` responde `{"estado":"ok"}`. Para detener los servicios, usa `Ctrl+C`; `docker compose down` conserva los datos y `docker compose down -v` elimina el volumen local de PostgreSQL.
 
-Los estáticos se sirven con WhiteNoise. El login y el logout usan las vistas de autenticación de Django; cerrar sesión requiere POST y protección CSRF. El tema automático sigue la preferencia del sistema y permite elegir claro u oscuro.
+Los estáticos se sirven con WhiteNoise. El login y el logout usan las vistas de autenticación de Django; cerrar sesión requiere POST y protección CSRF. El tema automático sigue la preferencia del sistema y permite elegir claro u oscuro. Después de ingresar puedes navegar por Resumen, Costos, Ingresos y Gastos; los datos creados quedan asociados a tu cuenta. Todos los valores se guardan como pesos enteros (COP).
 
 El prototipo HTML de referencia está incluido con datos iniciales vacíos. El PDF de pantallas se mantiene como material local y no se versiona porque contiene ejemplos derivados del libro financiero.
 

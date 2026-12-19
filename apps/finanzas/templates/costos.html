@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load finanzas %}
+{% block title %}Costos · Finanzas{% endblock %}
+{% block content %}
+  <div class="page-heading"><div><p class="eyebrow">COSTOS Y PAGOS</p><h1>{{ mes }}/{{ anio }}</h1></div>
+    <form class="period-picker" method="get"><label>Año <input type="number" name="anio" min="1900" max="9999" value="{{ anio }}"></label><label>Mes <input type="number" name="mes" min="1" max="12" value="{{ mes }}"></label><button class="button button-secondary">Ver</button></form>
+  </div>
+  <section class="card">
+    <h2>Ítems de este mes</h2>
+    {% if lineas %}<ul class="record-list">{% for linea in lineas %}<li><span><strong>{{ linea.item.nombre }}</strong><small>{{ linea.item.get_tipo_display }}</small></span><strong>{{ linea.costo|cop }}</strong></li>{% endfor %}</ul>
+    {% else %}<p class="muted">Aún no tienes ítems</p>{% endif %}
+  </section>
+  <div class="two-column">
+    <section class="card">
+      <h2>Crea tu primer ítem</h2><p class="muted">Agrega un costo fijo o variable para organizar tus gastos.</p>
+      <form class="form-stack" method="post" action="{% url 'costos' %}?anio={{ anio }}&amp;mes={{ mes }}">{% csrf_token %}<input type="hidden" name="accion" value="crear_item"><input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="mes" value="{{ mes }}">
+        {% if form.errors and request.POST.accion == 'crear_item' %}<div class="form-error">{{ form.non_field_errors }}{% for field in form %}{{ field.errors }}{% endfor %}</div>{% endif %}
+        <label for="id_nombre">Nombre</label><input id="id_nombre" name="nombre" maxlength="120" required value="{% if request.POST.accion == 'crear_item' %}{{ request.POST.nombre }}{% endif %}">
+        <label for="id_tipo">Tipo</label><select id="id_tipo" name="tipo"><option value="fijo">Fijo</option><option value="variable">Variable</option></select>
+        <button class="button button-primary" type="submit">Crear ítem</button>
+      </form>
+    </section>
+    {% if costo_form.fields.item.queryset.exists %}<section class="card">
+      <h2>Registra un costo fijo</h2>
+      <form class="form-stack" method="post" action="{% url 'costos' %}?anio={{ anio }}&amp;mes={{ mes }}">{% csrf_token %}<input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="mes" value="{{ mes }}">
+        {% if form.errors and request.POST.accion != 'crear_item' %}<div class="form-error">{{ form.non_field_errors }}{% for field in form %}{{ field.errors }}{% endfor %}</div>{% endif %}
+        <label for="id_item">Ítem</label>{{ costo_form.item }}<label for="id_monto">Valor mensual (COP)</label><input id="id_monto" type="number" name="monto" min="0" step="1" required>
+        <button class="button button-primary" type="submit">Guardar costo</button>
+      </form>
+    </section>{% endif %}
+  </div>
+{% endblock %}
