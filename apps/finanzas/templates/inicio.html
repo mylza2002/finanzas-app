@@ -1,11 +1,44 @@
 {% extends "base.html" %}
+{% load finanzas %}
 
-{% block title %}Inicio · Finanzas{% endblock %}
+{% block title %}Resumen · Finanzas{% endblock %}
 
 {% block content %}
-  <section class="card welcome-card">
-    <h1>Bienvenido a Finanzas</h1>
-    <p>Tu espacio privado para organizar ingresos, costos, pagos y gastos.</p>
-    <p class="muted">Las pantallas de resumen y movimientos estarán disponibles en las siguientes fases.</p>
+  <div class="page-heading">
+    <div><p class="eyebrow">RESUMEN</p><h1>{{ mes }}/{{ anio }}</h1></div>
+    <form class="period-picker" method="get" aria-label="Elegir mes">
+      <label>Año <input type="number" name="anio" min="1900" max="9999" value="{{ anio }}"></label>
+      <label>Mes <input type="number" name="mes" min="1" max="12" value="{{ mes }}"></label>
+      <button class="button button-secondary" type="submit">Ver</button>
+    </form>
+  </div>
+
+  <section class="summary-grid" aria-label="Resumen del mes">
+    <article class="card summary-card"><span>Ingresos</span><strong>{{ resumen.ingresos|cop }}</strong></article>
+    <article class="card summary-card"><span>Gastado</span><strong>{{ resumen.gastado|cop }}</strong></article>
+    <article class="card summary-card"><span>Saldo actual</span><strong>{{ resumen.saldo_actual|cop }}</strong></article>
+    <article class="card summary-card"><span>Pendiente</span><strong>{{ resumen.pendiente|cop }}</strong></article>
   </section>
+
+  {% if sin_datos %}
+    <section class="card empty-state">
+      <p class="eyebrow">EMPIEZA POR AQUÍ</p>
+      <h2>Empieza registrando tus ingresos y tus costos</h2>
+      <p class="muted">Crea tu primer ítem y registra tu sueldo. Después podrás agregar tus gastos del mes.</p>
+      <div class="action-row">
+        <a class="button button-primary" href="{% url 'costos' %}?anio={{ anio }}&amp;mes={{ mes }}">Crea tu primer ítem</a>
+        <a class="button button-secondary" href="{% url 'ingresos' %}?anio={{ anio }}&amp;mes={{ mes }}">Registra tu sueldo</a>
+      </div>
+    </section>
+  {% else %}
+    <section class="card">
+      <h2>Continúa registrando</h2>
+      <p class="muted">Saldo proyectado al pagar lo pendiente: <strong>{{ resumen.saldo_proyectado|cop }}</strong></p>
+      <div class="action-row">
+        <a class="button button-primary" href="{% url 'costos' %}?anio={{ anio }}&amp;mes={{ mes }}">Ver costos y pagos</a>
+        <a class="button button-secondary" href="{% url 'ingresos' %}?anio={{ anio }}&amp;mes={{ mes }}">Agregar ingreso</a>
+        <a class="button button-secondary" href="{% url 'gastos' %}?anio={{ anio }}&amp;mes={{ mes }}">Agregar gasto</a>
+      </div>
+    </section>
+  {% endif %}
 {% endblock %}

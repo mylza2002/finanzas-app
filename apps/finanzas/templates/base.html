@@ -17,6 +17,13 @@
           Tema: <span data-theme-label>Automático</span>
         </button>
         {% if user.is_authenticated %}
+          <nav class="main-nav" aria-label="Navegación principal">
+            <a href="{% url 'inicio' %}">Resumen</a>
+            <a href="{% url 'costos' %}">Costos</a>
+            <a href="{% url 'ingresos' %}">Ingresos</a>
+            <a href="{% url 'gastos' %}">Gastos</a>
+            <a class="button button-primary" href="{% url 'gastos' %}">+ Gasto</a>
+          </nav>
           <form action="{% url 'logout' %}" method="post">
             {% csrf_token %}
             <button class="button button-secondary" type="submit">Cerrar sesión</button>

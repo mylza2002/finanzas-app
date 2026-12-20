@@ -8,11 +8,12 @@ Referencia visual: PDF págs. 3–10. Comportamiento de referencia ejecutable: `
 ## Pantallas
 | Pantalla | Ruta GET | Contenido |
 |---|---|---|
-| Resumen | `/resumen/` | Tarjetas (Ingresos, Gastado, Saldo actual, Pendiente), «Por pagar», «Mayores costos», tabla anual |
+| Resumen | `/` (`/resumen/` alias) | Tarjetas (Ingresos, Gastado, Saldo actual, Pendiente), «Por pagar», «Mayores costos», tabla anual |
 | Costos y pagos · Mes | `/costos/` | Lista de ítems del mes con costo y pago; fila Adicional; totales; inactivos; alta de ítem |
 | Costos y pagos · Año | `/costos/anio/` | Grilla 12 meses con mes resaltado y pop-up de detalle |
 | Ingresos | `/ingresos/` | Acordeón por mes con Sueldo/Adicional/Descuento |
-| Registro rápido | modal (fragmento) | Valor, destino, descripción, mes |
+| Gastos | `/gastos/` | Lista del mes y formulario de gasto; + Gasto enlaza aquí |
+| Registro rápido | modal (fragmento, F3) | Valor, destino, descripción, mes |
 Las secciones son plegables (estado en Alpine, no persistido); solo Resumen abre al inicio.
 
 ## Acciones (todas `POST` con CSRF; responden con el fragmento a refrescar)
@@ -22,10 +23,12 @@ Las secciones son plegables (estado en Alpine, no persistido); solo Resumen abre
 | Marcar/desmarcar pago | `/costos/{item}/{anio}/{mes}/pago/` | `costos.marcar_pago` | fila + totales + «Por pagar» |
 | Agregar movimiento | `/movimientos/` | `movimientos.registrar_movimiento` | detalle del ítem + fila + totales |
 | Editar / borrar movimiento | `/movimientos/{id}/` (PATCH/DELETE) | (crear servicios `editar_`/`eliminar_movimiento`) | ídem; el borrado ofrece Deshacer |
-| Crear ítem | `/items/` | `periodos.crear_item` | lista + inactivos |
+| Crear ítem | `/items/` (formulario de Costos y pagos) | `periodos.crear_item` | lista + inactivos |
 | Archivar / activar | `/items/{id}/archivar/`, `/activar/` | `periodos.archivar` / `activar` | lista + inactivos (Deshacer) |
 | Cambiar tipo | `/items/{id}/tipo/` | `conversion.cambiar_tipo` | lista (Deshacer) |
 | Ingreso alta/edición/borrado | `/ingresos/…` | (crear servicios) | acordeón del mes + resumen |
+
+F2 habilita altas de ítems en `/items/`, costos fijos por la ruta documentada, ingresos en `/ingresos/` y gastos en `/movimientos/` desde el formulario `/gastos/`. El gasto sin ítem se registra como «Adicional».
 
 ## Comportamientos a respetar
 - Edición en línea: guardar al salir del campo (`hx-trigger="change"`), sin botón.

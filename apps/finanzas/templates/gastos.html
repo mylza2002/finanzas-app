@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load finanzas %}
+{% block title %}Gastos · Finanzas{% endblock %}
+{% block content %}
+  <div class="page-heading"><div><p class="eyebrow">GASTOS</p><h1>{{ mes }}/{{ anio }}</h1></div>
+    <form class="period-picker" method="get"><label>Año <input type="number" name="anio" min="1900" max="9999" value="{{ anio }}"></label><label>Mes <input type="number" name="mes" min="1" max="12" value="{{ mes }}"></label><button class="button button-secondary">Ver</button></form>
+  </div>
+  <div class="two-column">
+    <section class="card"><h2>Gastos del mes</h2>
+      {% if movimientos %}<ul class="record-list">{% for movimiento in movimientos %}<li><span><strong>{{ movimiento.descripcion|default:movimiento.item|default:"Adicional" }}</strong><small>{{ movimiento.item|default:"Adicional" }}</small></span><strong>{{ movimiento.monto|cop }}</strong></li>{% endfor %}</ul>
+      {% else %}<p class="muted">Aún no tienes gastos registrados.</p>{% endif %}
+    </section>
+    <section class="card"><h2>Agrega un gasto</h2>
+      <form class="form-stack" method="post" action="{% url 'registrar_gasto' %}?anio={{ anio }}&amp;mes={{ mes }}">{% csrf_token %}<input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="mes" value="{{ mes }}">
+        {% if form.errors %}<div class="form-error">{{ form.non_field_errors }}{% for field in form %}{{ field.errors }}{% endfor %}</div>{% endif %}
+        <label for="id_item">Destino</label>{{ form.item }}
+        <label for="id_descripcion">Descripción</label><input id="id_descripcion" name="descripcion" maxlength="200" value="{{ request.POST.descripcion }}" placeholder="Ej. Mercado">
+        <label for="id_monto">Valor (COP)</label><input id="id_monto" type="number" name="monto" min="1" step="1" required value="{{ request.POST.monto }}">
+        <button class="button button-primary" type="submit">Guardar gasto</button>
+      </form>
+    </section>
+  </div>
+{% endblock %}

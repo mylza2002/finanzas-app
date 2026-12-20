@@ -1,6 +1,6 @@
 # Producto y alcance
 
-**Finanzas** permite a una persona (y luego a su familia) llevar mes a mes: ingresos, costos de servicios con marca de pago, gastos variables con detalle y gastos adicionales; ver cuánto dinero tiene **hoy** y cuánto quedaría al pagar lo pendiente.
+**Finanzas** permite a cada usuario llevar sus propios datos mes a mes: ingresos, costos de servicios con marca de pago, gastos variables con detalle y gastos adicionales; ver cuánto dinero tiene **hoy** y cuánto quedaría al pagar lo pendiente. En v1 no se comparten datos entre usuarios.
 
 ## Glosario
 | Término | Significado |
