@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% load finanzas %}
+{% block title %}Costos y pagos · Año · Finanzas{% endblock %}
+{% block content %}
+  <div class="page-heading">
+    <div><p class="eyebrow">COSTOS Y PAGOS · AÑO</p><h1>{{ anio }}</h1></div>
+    <form class="period-picker" method="get" aria-label="Elegir año">
+      <label>Año <input type="number" name="anio" min="1900" max="9999" value="{{ anio }}"></label>
+      <button class="button button-secondary" type="submit">Ver año</button>
+    </form>
+  </div>
+  <nav class="year-view-switch" aria-label="Vista de costos">
+    <a class="button button-secondary" href="{% url 'costos' %}?anio={{ anio }}&amp;mes={{ mes_seleccionado }}">Mes</a>
+    <span class="button button-primary" aria-current="page">Año</span>
+  </nav>
+  <section class="card year-grid-card">
+    <h2>Costos por mes</h2>
+    <p class="muted">El mes {{ mes_seleccionado }} está resaltado. Selecciona cualquier importe para ver el detalle del mes.</p>
+    <div class="table-wrap">
+      <table class="year-grid">
+        <thead>
+          <tr><th scope="col">Ítem</th><th scope="col">Total año</th>
+            {% for mes in meses %}<th scope="col" class="{% if mes == mes_seleccionado %}month-selected{% endif %}"><a href="?anio={{ anio }}&amp;mes={{ mes }}">{{ mes }}</a></th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for fila in filas %}
+            <tr>
+              <th scope="row">{{ fila.item.nombre }} <small class="muted">{{ fila.item.get_tipo_display }}</small></th>
+              <td><strong>{{ fila.total|cop }}</strong></td>
+              {% for celda in fila.celdas %}
+                <td class="{% if forloop.counter == mes_seleccionado %}month-selected{% endif %}">
+                  {% if celda %}
+                    <a class="year-cell" href="?anio={{ anio }}&amp;mes={{ forloop.counter }}" aria-label="{{ fila.item.nombre }}, mes {{ forloop.counter }}: {{ celda.costo|cop }}, {% if celda.pagado %}pagado{% else %}pendiente{% endif %}">
+                      {{ celda.costo|cop }} <span aria-hidden="true">{% if celda.pagado %}✓{% else %}·{% endif %}</span>
+                    </a>
+                  {% else %}<span class="muted">—</span>{% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+          {% empty %}
+            <tr><td colspan="14" class="muted">Aún no tienes ítems para este año.</td></tr>
+          {% endfor %}
+          <tr>
+            <th scope="row">Adicional</th><td>{{ resumen_filas.3.total|cop }}</td>
+            {% for valor in resumen_filas.3.celdas %}<td class="{% if forloop.counter == mes_seleccionado %}month-selected{% endif %}"><a class="year-cell" href="?anio={{ anio }}&amp;mes={{ forloop.counter }}">{{ valor|cop }}</a></td>{% endfor %}
+          </tr>
+        </tbody>
+        <tfoot>
+          {% for fila in resumen_filas %}
+            <tr class="{% if forloop.first or forloop.counter == 5 or forloop.counter == 7 %}year-total-row{% endif %}">
+              <th scope="row">{{ fila.etiqueta }}</th><td>{{ fila.total|cop }}</td>
+              {% for valor in fila.celdas %}<td class="{% if forloop.counter == mes_seleccionado %}month-selected{% endif %}"><a class="year-cell" href="?anio={{ anio }}&amp;mes={{ forloop.counter }}">{{ valor|cop }}</a></td>{% endfor %}
+            </tr>
+          {% endfor %}
+        </tfoot>
+      </table>
+    </div>
+    <p class="muted year-grid-legend">· Pendiente · ✓ Pagado · — Ítem inactivo en ese mes</p>
+  </section>
+
+  <dialog class="month-dialog" aria-labelledby="month-dialog-title" data-month-dialog>
+    <div class="month-dialog-panel">
+      <header class="month-dialog-heading">
+        <nav aria-label="Navegar meses">
+          {% if mes_seleccionado > 1 %}<a class="button button-secondary" href="?anio={{ anio }}&amp;mes={{ mes_seleccionado|add:'-1' }}" aria-label="Mes anterior">‹</a>{% endif %}
+          <h2 id="month-dialog-title">{{ mes_nombre }} {{ anio }}</h2>
+          {% if mes_seleccionado < 12 %}<a class="button button-secondary" href="?anio={{ anio }}&amp;mes={{ mes_seleccionado|add:'1' }}" aria-label="Mes siguiente">›</a>{% endif %}
+        </nav>
+        <a class="button button-secondary" href="?anio={{ anio }}" aria-label="Cerrar detalle">×</a>
+      </header>
+      <p>Total de costos: <strong>{{ resumen_detalle.total|cop }}</strong> · Adicional: <strong>{{ resumen_detalle.adicionales|cop }}</strong></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Ítem</th><th scope="col">Costo</th><th scope="col">Pago</th></tr></thead>
+          <tbody>
+            {% for linea in detalle %}<tr><th scope="row">{{ linea.item.nombre }}</th><td>{{ linea.costo|cop }}</td><td>{% if linea.pagado %}✓ Pagado{% else %}Pendiente{% endif %}</td></tr>
+            {% empty %}<tr><td colspan="3" class="muted">No hay ítems activos este mes.</td></tr>{% endfor %}
+            <tr><th scope="row">Adicional</th><td>{{ resumen_detalle.adicionales|cop }}</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <footer><a class="button button-primary" href="{% url 'costos' %}?anio={{ anio }}&amp;mes={{ mes_seleccionado }}">Abrir vista Mes</a></footer>
+    </div>
+  </dialog>
+  <script>
+    (() => {
+      const dialog = document.querySelector("[data-month-dialog]");
+      if (new URLSearchParams(window.location.search).has("mes")) dialog.showModal();
+      dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) window.location.href = "?anio={{ anio }}";
+      });
+    })();
+  </script>
+{% endblock %}

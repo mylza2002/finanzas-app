@@ -10,7 +10,7 @@ En F2, `anio` y `mes` viajan en la URL (`?anio=2026&mes=11`) y cada pantalla men
 |---|---|---|
 | Resumen | `/` y alias `/resumen/` | Implementada en F2: tarjetas básicas y estado vacío. Por pagar, mayores costos y tabla anual: F3d |
 | Costos y pagos · Mes | `/costos/` | F3a: lista de ítems, costo, marca de pago, fila Adicional, totales/saldos y detalle variable con alta/edición/borrado y Deshacer |
-| Costos y pagos · Año | `/costos/anio/` | Propuesta para F3b; todavía no implementada |
+| Costos y pagos · Año | `/costos/anio/?anio=2026&mes=11` | F3b: grilla anual con total por ítem, costos/pagos por mes, mes seleccionado y pop-up mensual; al abrir llama `preparar_anio` |
 | Ingresos | `/ingresos/` | Implementada en F2 con alta. Acordeón y navegación por meses: F3d |
 | Gastos | GET `/gastos/`; POST `/movimientos/` | Implementada en F2: lista y alta de gasto; F3a agrega edición y borrado/Deshacer al detalle de Costos |
 | Alta de ítem | POST `/items/` | Implementada en F2; el formulario se presenta en `/costos/` |
@@ -24,6 +24,7 @@ Las rutas implementadas aceptan POST con CSRF y redirigen a su pantalla mensual.
 |---|---|---|---|
 | Fijar costo | POST `/costos/{item}/{anio}/{mes}/costo/` | Implementada: `costos.fijar_costo` |
 | Marcar/desmarcar pago | POST `/costos/{item}/{anio}/{mes}/pago/` | F3a: `costos.marcar_pago` |
+| Abrir costos del año | GET `/costos/anio/?anio={anio}&mes={mes}` | F3b: vista anual; prepara costos fijos idempotentemente y permite abrir/cerrar el detalle mensual |
 | Agregar movimiento | POST `/movimientos/` | Implementada: `movimientos.registrar_movimiento` |
 | Editar movimiento | POST `/movimientos/{id}/` con `accion=editar` | F3a: `movimientos.editar_movimiento` |
 | Borrar / deshacer movimiento | POST `/movimientos/{id}/` (`accion=eliminar`) y `/movimientos/{id}/deshacer/` | F3a: borrado lógico y `movimientos.restaurar_movimiento` por 5 s |
