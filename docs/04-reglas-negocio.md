@@ -29,7 +29,7 @@ Implementadas en `services/` y cubiertas por `tests/`. Notación: *m* = (año, m
 - Nada se borra: los datos fuera de período reaparecen si el período se extiende.
 
 ## Registro de gastos (`services/movimientos.py`)
-Valor > 0; mes 1..12; si hay ítem: del mismo usuario, **variable** y **activo** en el mes; sin ítem = Adicional. Con `client_uuid` repetido devuelve el existente (idempotente).
+Valor entero > 0; mes 1..12; si hay ítem: del mismo usuario, **variable** y **activo** en el mes; sin ítem = Adicional. Con `client_uuid` repetido devuelve el existente (idempotente). La edición conserva el usuario, período y destino; valida monto entero positivo y descripción de hasta 200 caracteres. El borrado es lógico y se puede deshacer durante 5 segundos; movimientos anulados no suman a costos ni saldos.
 
 ## Conversión fijo ⇄ variable (`services/conversion.py`)
 Fijo→variable: por cada mes con monto > 0 **sin** movimientos, crea «Valor fijo anterior». Variable→fijo: `monto` mensual = suma de movimientos (se conservan). Repetir el ciclo no duplica.
@@ -41,4 +41,4 @@ Copia los costos de ítems fijos del año anterior más reciente (sin pagos, mov
 Montos enteros ≥ 0 (costo) o > 0 (movimiento, ingreso); nombre de ítem no vacío; descripción ≤ 200; mes 1..12.
 
 ## Mapa pruebas ↔ reglas
-`test_periodos.py` (ciclo de vida) · `test_calculos.py` (fórmulas, saldo, por pagar, archivado, aislamiento, anual) · `test_reglas.py` (conversión, año nuevo, idempotencia, rechazos) · `test_importador.py` (Excel).
+`test_periodos.py` (ciclo de vida) · `test_calculos.py` (fórmulas, saldo, por pagar, archivado, aislamiento, anual) · `test_reglas.py` (conversión, año nuevo, idempotencia, rechazos) · `test_edicion_movimientos.py` (edición, borrado lógico y Deshacer) · `test_costos_mes.py` (vista mensual, pagos, detalles y aislamiento) · `test_importador.py` (Excel).

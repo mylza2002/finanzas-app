@@ -1,0 +1,39 @@
+{% load finanzas %}
+<div class="movement-detail">
+  {% for movimiento in movimientos %}
+    <div class="movement-entry">
+      <form class="movement-edit" method="post" action="{% url 'gestionar_movimiento' movimiento.id %}">
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="editar">
+        <input type="hidden" name="anio" value="{{ anio }}">
+        <input type="hidden" name="mes" value="{{ mes }}">
+        <label class="visually-hidden" for="descripcion-{{ movimiento.id }}">Descripción</label>
+        <input id="descripcion-{{ movimiento.id }}" name="descripcion" maxlength="200" value="{% if movimiento_error_id == movimiento.id %}{{ movimiento_form.descripcion.value|default:'' }}{% else %}{{ movimiento.descripcion }}{% endif %}" placeholder="Descripción">
+        <label class="visually-hidden" for="valor-{{ movimiento.id }}">Valor (COP)</label>
+        <input id="valor-{{ movimiento.id }}" name="monto" type="number" min="1" step="1" required value="{% if movimiento_error_id == movimiento.id %}{{ movimiento_form.monto.value|default:'' }}{% else %}{{ movimiento.monto }}{% endif %}">
+        <button class="button button-secondary" type="submit">Guardar</button>
+        {% if movimiento_error_id == movimiento.id %}<span class="form-error">{{ movimiento_form.errors }}</span>{% endif %}
+      </form>
+      <form method="post" action="{% url 'gestionar_movimiento' movimiento.id %}" onsubmit="return confirm('¿Eliminar este gasto? Podrás deshacerlo durante 5 segundos.');">
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="eliminar">
+        <input type="hidden" name="anio" value="{{ anio }}">
+        <input type="hidden" name="mes" value="{{ mes }}">
+        <button class="button button-danger" type="submit" aria-label="Eliminar {{ movimiento.descripcion|default:'gasto' }}">Eliminar</button>
+      </form>
+    </div>
+  {% empty %}
+    <p class="muted">Aún no hay gastos con detalle.</p>
+  {% endfor %}
+  <form class="movement-add" method="post" action="{% url 'registrar_gasto' %}?anio={{ anio }}&amp;mes={{ mes }}">
+    {% csrf_token %}
+    <input type="hidden" name="anio" value="{{ anio }}">
+    <input type="hidden" name="mes" value="{{ mes }}">
+    {% if item_id %}<input type="hidden" name="item" value="{{ item_id }}">{% else %}<input type="hidden" name="item" value="">{% endif %}
+    <label class="visually-hidden" for="nueva-descripcion-{{ item_id|default:'adicional' }}">Descripción del gasto</label>
+    <input id="nueva-descripcion-{{ item_id|default:'adicional' }}" name="descripcion" maxlength="200" placeholder="+ Descripción">
+    <label class="visually-hidden" for="nuevo-monto-{{ item_id|default:'adicional' }}">Valor en COP</label>
+    <input id="nuevo-monto-{{ item_id|default:'adicional' }}" name="monto" type="number" min="1" step="1" placeholder="Valor (COP)" required>
+    <button class="button button-primary" type="submit">Agregar gasto</button>
+  </form>
+</div>

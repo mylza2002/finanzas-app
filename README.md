@@ -1,6 +1,6 @@
 # Finanzas
 
-App web (PWA) para llevar ingresos, costos, pagos y gastos por mes y año. **Estado:** F2 en desarrollo sobre `f2-inicio-desde-cero`: el alcance es comenzar sin Excel, con estados vacíos guiados y formularios para ítems, costos, ingresos y gastos. PWA, sincronización offline y despliegue siguen pendientes. La importación del Excel es opcional.
+App web (PWA) para llevar ingresos, costos, pagos y gastos por mes y año. **Estado:** F2 ruta B completada; F3a (Costos y pagos · Mes) en desarrollo sobre `f3a-costos-mes`. PWA, sincronización offline y despliegue siguen pendientes. La importación del Excel es opcional.
 
 ## Empezar
 ```powershell

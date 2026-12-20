@@ -33,3 +33,12 @@ class GastoForm(PeriodoForm):
     def __init__(self, *args, usuario, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["item"].queryset = Item.objects.filter(usuario=usuario, tipo=Item.Tipo.VARIABLE)
+
+
+class MovimientoEdicionForm(forms.Form):
+    descripcion = forms.CharField(max_length=200, required=False, label="Descripción")
+    monto = forms.IntegerField(min_value=1, label="Valor (COP)")
+
+
+class PagoForm(forms.Form):
+    pagado = forms.BooleanField(required=False)

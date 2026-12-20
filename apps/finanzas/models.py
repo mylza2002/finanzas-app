@@ -84,6 +84,7 @@ class Movimiento(models.Model):
     ocurrido_en = models.DateTimeField(null=True, blank=True, help_text="Momento real de la compra (offline)")
     client_uuid = models.UUIDField(null=True, blank=True, help_text="Idempotencia de la sincronización offline")
     creado_en = models.DateTimeField(auto_now_add=True)
+    anulado_en = models.DateTimeField(null=True, blank=True, help_text="Borrado lógico; permite Deshacer durante 5 s")
 
     class Meta:
         constraints = [

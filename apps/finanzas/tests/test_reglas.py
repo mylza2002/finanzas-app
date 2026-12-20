@@ -6,7 +6,7 @@ from ..services.calculos import resumen_mes
 from ..services.conversion import cambiar_tipo
 from ..services.costos import fijar_costo, marcar_pago
 from ..services.errores import ReglaDeNegocio
-from ..services.movimientos import registrar_movimiento
+from ..services.movimientos import anular_movimiento, registrar_movimiento
 from .base import Base
 
 
@@ -32,6 +32,25 @@ class ConversionTests(Base):
         cambiar_tipo(i)
         self.assertEqual(Movimiento.objects.filter(item=i).count(), 3)
 
+    def test_conversiones_ignoran_movimientos_anulados_en_ambos_sentidos(self):
+        fijo = self.item("Arriendo")
+        fijar_costo(fijo, 2026, 2, 900_000)
+        anulado, _ = registrar_movimiento(self.u, anio=2026, mes=2, monto=700_000, item=None)
+        # Una fila anulada histórica del ítem no impide generar el movimiento de conversión.
+        anulado.item = fijo
+        anulado.save(update_fields=["item"])
+        anular_movimiento(self.u, anulado.id)
+        cambiar_tipo(fijo)
+        activos = Movimiento.objects.filter(item=fijo, anulado_en__isnull=True)
+        self.assertEqual(list(activos.values_list("monto", flat=True)), [900_000])
+
+        variable = self.item("Servicios", "variable")
+        activo, _ = registrar_movimiento(self.u, anio=2026, mes=3, monto=120_000, item=variable)
+        eliminado, _ = registrar_movimiento(self.u, anio=2026, mes=3, monto=880_000, item=variable)
+        anular_movimiento(self.u, eliminado.id)
+        cambiar_tipo(variable)
+        self.assertEqual(CostoMensual.objects.get(item=variable, anio=2026, mes=3).monto, activo.monto)
+
 
 class AniosTests(Base):
     def test_preparar_anio_sin_costos_previos_no_crea_registros(self):
@@ -47,6 +66,16 @@ class AniosTests(Base):
         self.assertEqual(preparar_anio(self.u, 2027), 0)  # idempotente
         self.assertFalse(CostoMensual.objects.filter(item=v, anio=2027).exists())
 
+    def test_preparar_anio_no_copia_movimientos_anulados(self):
+        fijo = self.item("Arriendo")
+        fijar_costo(fijo, 2026, 5, 900_000)
+        movimiento, _ = registrar_movimiento(self.u, anio=2026, mes=5, monto=20_000)
+        anular_movimiento(self.u, movimiento.id)
+
+        self.assertEqual(preparar_anio(self.u, 2027), 1)
+        self.assertEqual(CostoMensual.objects.get(item=fijo, anio=2027, mes=5).monto, 900_000)
+        self.assertFalse(Movimiento.objects.filter(anio=2027).exists())
+
 
 class MovimientosTests(Base):
     def test_idempotente_por_client_uuid(self):
@@ -55,6 +84,15 @@ class MovimientosTests(Base):
         m2, c2 = registrar_movimiento(self.u, anio=2026, mes=11, monto=10_000, client_uuid=u)
         self.assertEqual((c1, c2, m1.id == m2.id), (True, False, True))
         self.assertEqual(Movimiento.objects.count(), 1)
+
+    def test_uuid_de_movimiento_anulado_no_se_reutiliza_silenciosamente(self):
+        u = uuid.uuid4()
+        original, _ = registrar_movimiento(self.u, anio=2026, mes=11, monto=10_000, client_uuid=u)
+        anular_movimiento(self.u, original.id)
+
+        with self.assertRaises(ReglaDeNegocio):
+            registrar_movimiento(self.u, anio=2026, mes=11, monto=10_000, client_uuid=u)
+        self.assertEqual(Movimiento.objects.filter(usuario=self.u, client_uuid=u).count(), 1)
 
     def test_rechaza_item_fijo_inactivo_y_montos_invalidos(self):
         fijo, var = self.item("Arriendo"), self.item("Mercado", "variable", mes=6)

@@ -20,7 +20,14 @@ urlpatterns = [
     path("costos/", finanzas_views.costos, name="costos"),
     path("items/", finanzas_views.costos, name="crear_item"),
     path("costos/<int:item_id>/<int:anio>/<int:mes>/costo/", finanzas_views.fijar_costo_view, name="fijar_costo"),
+    path("costos/<int:item_id>/<int:anio>/<int:mes>/pago/", finanzas_views.marcar_pago_view, name="marcar_pago"),
     path("ingresos/", finanzas_views.ingresos, name="ingresos"),
     path("gastos/", finanzas_views.gastos, name="gastos"),
     path("movimientos/", finanzas_views.registrar_gasto_view, name="registrar_gasto"),
+    path("movimientos/<int:movimiento_id>/", finanzas_views.gestionar_movimiento_view, name="gestionar_movimiento"),
+    path(
+        "movimientos/<int:movimiento_id>/deshacer/",
+        finanzas_views.deshacer_movimiento_view,
+        name="deshacer_movimiento",
+    ),
 ]
