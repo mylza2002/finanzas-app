@@ -10,3 +10,8 @@ def cop(value):
     sign = "-" if value < 0 else ""
     grouped = f"{abs(value):,}".replace(",", ".")
     return f"{sign}${grouped}"
+
+
+@register.filter
+def get_item(mapping, key):
+    return mapping.get(key, [])

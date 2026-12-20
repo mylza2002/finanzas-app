@@ -6,13 +6,13 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
-from .forms import CostoForm, GastoForm, IngresoForm, ItemForm
-from .models import Ingreso, Item
+from .forms import CostoForm, GastoForm, IngresoForm, ItemForm, MovimientoEdicionForm, PagoForm
+from .models import Ingreso, Item, Movimiento
 from .services.calculos import detalle_mes, resumen_mes
-from .services.costos import fijar_costo
+from .services.costos import fijar_costo, marcar_pago
 from .services.errores import ReglaDeNegocio
 from .services.ingresos import registrar_ingreso
-from .services.movimientos import registrar_movimiento
+from .services.movimientos import anular_movimiento, editar_movimiento, registrar_movimiento, restaurar_movimiento
 from .services.periodos import crear_item
 
 
@@ -41,6 +41,46 @@ def _render_form(request, template, context, form, status=200):
     return render(request, template, context, status=status)
 
 
+def _costos_context(request, anio, mes):
+    lineas = detalle_mes(request.user, anio, mes)
+    movimientos = list(
+        Movimiento.objects.filter(usuario=request.user, anio=anio, mes=mes, anulado_en__isnull=True)
+        .select_related("item")
+        .order_by("id")
+    )
+    por_item = {linea.item.id: [] for linea in lineas}
+    adicionales = []
+    for movimiento in movimientos:
+        if movimiento.item_id is None:
+            adicionales.append(movimiento)
+        elif movimiento.item_id in por_item:
+            por_item[movimiento.item_id].append(movimiento)
+    contexto = {
+        "anio": anio,
+        "mes": mes,
+        "lineas": lineas,
+        "resumen": resumen_mes(request.user, anio, mes),
+        "movimientos_por_item": por_item,
+        "movimientos_adicionales": adicionales,
+        "item_form": ItemForm(initial={"anio": anio, "mes": mes}),
+    }
+    movimiento_id = request.session.get("movimiento_para_deshacer")
+    if movimiento_id:
+        movimiento = Movimiento.objects.filter(
+            usuario=request.user, pk=movimiento_id, anulado_en__isnull=False, anio=anio, mes=mes
+        ).first()
+        if movimiento:
+            restante = 5 - (timezone.now() - movimiento.anulado_en).total_seconds()
+            if restante > 0:
+                contexto["movimiento_para_deshacer"] = movimiento
+                contexto["deshacer_segundos"] = max(1, int(restante + 0.99))
+            else:
+                del request.session["movimiento_para_deshacer"]
+        else:
+            del request.session["movimiento_para_deshacer"]
+    return contexto
+
+
 @login_required
 def inicio(request):
     anio, mes = _periodo(request)
@@ -51,7 +91,7 @@ def inicio(request):
         "resumen": resumen,
         "sin_datos": not Item.objects.filter(usuario=request.user).exists()
         and not Ingreso.objects.filter(usuario=request.user).exists()
-        and not request.user.movimientos.exists(),
+        and not request.user.movimientos.filter(anulado_en__isnull=True).exists(),
     }
     return render(request, "inicio.html", contexto)
 
@@ -59,7 +99,7 @@ def inicio(request):
 @login_required
 def costos(request):
     anio, mes = _periodo(request)
-    contexto = {"anio": anio, "mes": mes, "lineas": detalle_mes(request.user, anio, mes)}
+    contexto = _costos_context(request, anio, mes)
     if request.method == "POST":
         form = ItemForm(request.POST)
         if form.is_valid():
@@ -82,7 +122,7 @@ def fijar_costo_view(request, item_id, anio, mes):
     if item is None:
         raise Http404
     form = CostoForm(request.POST)
-    contexto = {"anio": anio, "mes": mes, "lineas": detalle_mes(request.user, anio, mes)}
+    contexto = _costos_context(request, anio, mes)
     if form.is_valid():
         try:
             fijar_costo(item, anio, mes, form.cleaned_data["monto"])
@@ -93,6 +133,27 @@ def fijar_costo_view(request, item_id, anio, mes):
     contexto["costo_form"] = form
     contexto["costo_error_item"] = item_id
     contexto["item_form"] = ItemForm(initial={"anio": anio, "mes": mes})
+    return render(request, "costos.html", contexto, status=422)
+
+
+@login_required
+def marcar_pago_view(request, item_id, anio, mes):
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    item = Item.objects.filter(usuario=request.user, pk=item_id).first()
+    if item is None:
+        raise Http404
+    form = PagoForm(request.POST)
+    if form.is_valid():
+        try:
+            marcar_pago(item, anio, mes, form.cleaned_data["pagado"])
+        except ReglaDeNegocio as exc:
+            contexto = _costos_context(request, anio, mes)
+            contexto["error"] = str(exc)
+            return render(request, "costos.html", contexto, status=422)
+        return _periodo_redirect("costos", anio, mes)
+    contexto = _costos_context(request, anio, mes)
+    contexto["error"] = "No se pudo actualizar la marca de pago"
     return render(request, "costos.html", contexto, status=422)
 
 
@@ -145,7 +206,9 @@ def ingresos(request):
 @login_required
 def gastos(request):
     anio, mes = _periodo(request)
-    movimientos = request.user.movimientos.filter(anio=anio, mes=mes).select_related("item").order_by("-id")
+    movimientos = request.user.movimientos.filter(
+        anio=anio, mes=mes, anulado_en__isnull=True
+    ).select_related("item").order_by("-id")
     contexto = {"anio": anio, "mes": mes, "movimientos": movimientos}
     return _render_form(
         request, "gastos.html", contexto, GastoForm(usuario=request.user, initial={"anio": anio, "mes": mes})
@@ -166,6 +229,68 @@ def registrar_gasto_view(request):
             form.add_error(None, str(exc))
         else:
             return _periodo_redirect("gastos", anio, mes)
-    movimientos = request.user.movimientos.filter(anio=anio, mes=mes).select_related("item").order_by("-id")
+    movimientos = request.user.movimientos.filter(
+        anio=anio, mes=mes, anulado_en__isnull=True
+    ).select_related("item").order_by("-id")
     contexto = {"anio": anio, "mes": mes, "movimientos": movimientos}
     return _render_form(request, "gastos.html", contexto, form, 422)
+
+
+@login_required
+def gestionar_movimiento_view(request, movimiento_id):
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    try:
+        anio, mes = int(request.POST["anio"]), int(request.POST["mes"])
+    except (KeyError, TypeError, ValueError):
+        anio, mes = _periodo(request)
+    accion = request.POST.get("accion")
+    if accion == "editar":
+        form = MovimientoEdicionForm(request.POST)
+        if form.is_valid():
+            try:
+                editar_movimiento(
+                    request.user,
+                    movimiento_id,
+                    monto=form.cleaned_data["monto"],
+                    descripcion=form.cleaned_data["descripcion"],
+                )
+            except ReglaDeNegocio as exc:
+                form.add_error(None, str(exc))
+            else:
+                return _periodo_redirect("costos", anio, mes)
+        contexto = _costos_context(request, anio, mes)
+        contexto.update(movimiento_error_id=movimiento_id, movimiento_form=form)
+        return render(request, "costos.html", contexto, status=422)
+    if accion == "eliminar":
+        try:
+            movimiento = anular_movimiento(request.user, movimiento_id)
+        except ReglaDeNegocio as exc:
+            contexto = _costos_context(request, anio, mes)
+            contexto["error"] = str(exc)
+            return render(request, "costos.html", contexto, status=422)
+        request.session["movimiento_para_deshacer"] = movimiento.id
+        return _periodo_redirect("costos", anio, mes)
+    contexto = _costos_context(request, anio, mes)
+    contexto["error"] = "Acción de gasto inválida"
+    return render(request, "costos.html", contexto, status=422)
+
+
+@login_required
+def deshacer_movimiento_view(request, movimiento_id):
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    anio, mes = _periodo(request)
+    if request.session.get("movimiento_para_deshacer") != movimiento_id:
+        contexto = _costos_context(request, anio, mes)
+        contexto["error"] = "No hay un gasto reciente para deshacer"
+        return render(request, "costos.html", contexto, status=422)
+    try:
+        restaurar_movimiento(request.user, movimiento_id)
+    except ReglaDeNegocio as exc:
+        del request.session["movimiento_para_deshacer"]
+        contexto = _costos_context(request, anio, mes)
+        contexto["error"] = str(exc)
+        return render(request, "costos.html", contexto, status=422)
+    del request.session["movimiento_para_deshacer"]
+    return _periodo_redirect("costos", anio, mes)

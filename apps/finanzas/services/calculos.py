@@ -37,7 +37,9 @@ def detalle_mes(usuario, anio: int, mes: int) -> list[LineaCosto]:
     costos = {c.item_id: c for c in CostoMensual.objects.filter(item__in=items, anio=anio, mes=mes)}
     sumas = {
         r["item_id"]: r["t"]
-        for r in Movimiento.objects.filter(usuario=usuario, anio=anio, mes=mes, item__in=items)
+        for r in Movimiento.objects.filter(
+            usuario=usuario, anio=anio, mes=mes, item__in=items, anulado_en__isnull=True
+        )
         .values("item_id")
         .annotate(t=Sum("monto"))
     }
@@ -58,7 +60,9 @@ def resumen_mes(usuario, anio: int, mes: int) -> ResumenMes:
     total = sum(linea.costo for linea in lineas)
     pagado = sum(linea.costo for linea in lineas if linea.pagado)
     adicionales = (
-        Movimiento.objects.filter(usuario=usuario, anio=anio, mes=mes, item__isnull=True).aggregate(t=Sum("monto"))["t"]
+        Movimiento.objects.filter(
+            usuario=usuario, anio=anio, mes=mes, item__isnull=True, anulado_en__isnull=True
+        ).aggregate(t=Sum("monto"))["t"]
         or 0
     )
     por_cat = {
