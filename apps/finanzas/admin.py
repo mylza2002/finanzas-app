@@ -16,8 +16,8 @@ class ItemAdmin(admin.ModelAdmin):
 
 @admin.register(Movimiento)
 class MovimientoAdmin(admin.ModelAdmin):
-    list_display = ("anio", "mes", "item", "descripcion", "monto", "usuario")
-    list_filter = ("anio", "mes", "item")
+    list_display = ("anio", "mes", "item", "descripcion", "monto", "usuario", "anulado_en")
+    list_filter = ("anio", "mes", "item", "anulado_en")
 
 
 admin.site.register([CostoMensual, Ingreso])

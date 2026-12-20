@@ -58,3 +58,12 @@ Sesiones + CSRF; contraseñas con validadores de Django; limitación de intentos
 | 006 | HTMX + Alpine | Sin SPA; el servidor es la fuente de cálculo |
 | 007 | Offline solo para **agregar** gastos | Sin conflictos de edición; menor riesgo |
 | 008 | Mes absoluto (año·12+mes) solo como detalle de implementación del prototipo; en BD, fechas | Claridad |
+| 009 | Borrado lógico de movimientos con ventana de Deshacer | La interfaz permite corregir un borrado accidental durante 5 s sin perder el rastro ni romper unicidad/idempotencia. `Movimiento.anulado_en` guarda la fecha de anulación; NULL significa activo. No hay depuración automática. |
+
+### ADR 009 — Borrado lógico de movimientos
+
+- **Motivo:** conservar trazabilidad y permitir Deshacer durante cinco segundos. Un borrado físico perdería el registro y liberaría `client_uuid`, haciendo posible duplicar silenciosamente un gasto sincronizado.
+- **Campo:** `Movimiento.anulado_en` (`DateTimeField`, nullable). La anulación escribe la hora UTC; restaurar dentro de cinco segundos lo vuelve a NULL. El vencimiento de Deshacer solo cierra la acción en la interfaz/servicio: no borra el registro.
+- **Consumo:** `detalle_mes` y la suma de Adicional en `resumen_mes` filtran `anulado_en IS NULL`; `resumen_anual` usa `resumen_mes`. `por_pagar` usa `detalle_mes`. `cambiar_tipo` ignora anulados al crear movimientos de fijo a variable y al sumar variable a fijo. `preparar_anio` copia exclusivamente filas `CostoMensual` de ítems fijos, no consulta ni copia movimientos. El registro por `client_uuid` encuentra también filas anuladas y rechaza reutilizar ese UUID, en vez de devolver el gasto eliminado como si siguiera activo.
+- **Recuperación/retención:** tras cinco segundos no se puede Deshacer desde la aplicación. Un administrador puede encontrar el registro filtrando anulados y restaurarlo editando `anulado_en` a vacío/NULL. No hay tarea ni política de purga; se conserva hasta una eliminación administrativa explícita.
+- **Migración:** `0003_movimiento_anulado_en` solo añade una columna nullable sin valor por defecto; las filas existentes quedan con NULL y conservan su estado activo. Es reversible al eliminar esa columna.

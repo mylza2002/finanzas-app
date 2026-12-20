@@ -25,6 +25,8 @@ def registrar_movimiento(
     if client_uuid:
         previo = Movimiento.objects.filter(usuario=usuario, client_uuid=client_uuid).first()
         if previo:
+            if previo.anulado_en is not None:
+                raise ReglaDeNegocio("Este gasto ya fue eliminado; el identificador no se puede reutilizar")
             return previo, False
     dia(anio, mes)
     if type(monto) is not int or monto <= 0:

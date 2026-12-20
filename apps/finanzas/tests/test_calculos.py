@@ -2,7 +2,7 @@ from ..models import Item
 from ..services.calculos import detalle_mes, por_pagar, resumen_anual, resumen_mes
 from ..services.costos import fijar_costo, marcar_pago
 from ..services.errores import ReglaDeNegocio
-from ..services.movimientos import registrar_movimiento
+from ..services.movimientos import anular_movimiento, registrar_movimiento
 from ..services.periodos import archivar
 from .base import Base
 
@@ -46,6 +46,18 @@ class CalculosTests(Base):
 
     def test_por_pagar(self):
         self.assertEqual([linea.item.nombre for linea in por_pagar(self.u, 2026, 11)], ["Servicio"])
+
+    def test_movimiento_anulado_se_excluye_de_resumen_mes_anual_y_por_pagar(self):
+        variable = self.item("Mercado", V)
+        movimiento, _ = registrar_movimiento(self.u, anio=2026, mes=11, monto=450_000, item=variable)
+        antes = resumen_mes(self.u, 2026, 11)
+        anular_movimiento(self.u, movimiento.id)
+
+        despues = resumen_mes(self.u, 2026, 11)
+        anual = resumen_anual(self.u, 2026)[10]
+        self.assertEqual(despues.total, antes.total - 450_000)
+        self.assertEqual((anual.total, anual.adicionales), (despues.total, despues.adicionales))
+        self.assertNotIn(variable.id, [linea.item.id for linea in por_pagar(self.u, 2026, 11)])
 
     def test_item_archivado_no_suma_despues_pero_si_antes(self):
         fijar_costo(self.seg, 2026, 10, 1_000_000)
