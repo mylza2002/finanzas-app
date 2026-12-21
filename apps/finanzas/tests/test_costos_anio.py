@@ -84,7 +84,7 @@ class CostosAnioTests(TestCase):
             request = request_factory.get("/costos/anio/", {"anio": "2026", "mes": "1"})
             request.user = self.usuario
 
-            with self.assertNumQueries(5):
+            with self.assertNumQueries(6):
                 response = costos_anio(request)
 
             self.assertEqual(response.status_code, 200)

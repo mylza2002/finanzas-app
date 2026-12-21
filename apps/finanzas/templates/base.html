@@ -28,14 +28,14 @@
               {% for numero, nombre in meses_globales %}<option value="{{ numero }}"{% if numero == mes_global %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
             </select>
           </form>
-          <button class="button button-secondary" type="button" data-theme-toggle aria-label="Cambiar tema">
-            Tema: <span data-theme-label>Automático</span>
-          </button>
           <form action="{% url 'logout' %}" method="post">
             {% csrf_token %}
             <button class="button button-secondary" type="submit">Cerrar sesión</button>
           </form>
         {% endif %}
+        <button class="button button-secondary" type="button" data-theme-toggle aria-label="Cambiar tema">
+          Tema: <span data-theme-label>Automático</span>
+        </button>
       </div>
     </header>
     <main id="app-shell" class="page-content">
