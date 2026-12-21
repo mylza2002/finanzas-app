@@ -35,15 +35,28 @@
 }
 
 * { box-sizing: border-box; }
+[x-cloak] { display: none !important; }
 body { margin: 0; min-height: 100vh; background: var(--page); color: var(--text); }
 button, input { font: inherit; }
-.site-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem max(1rem, calc((100vw - 64rem) / 2)); border-bottom: 1px solid var(--border); }
+.site-header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: max(.7rem, env(safe-area-inset-top)) max(1rem, calc((100vw - 64rem) / 2)) .7rem; border-bottom: 1px solid var(--border); background: var(--surface); }
 .brand { color: var(--text); font-size: 1.2rem; font-weight: 700; text-decoration: none; }
 .header-actions { display: flex; align-items: center; gap: .5rem; }
 .header-actions form { margin: 0; }
-.main-nav { display: flex; gap: .85rem; }
-.main-nav a { color: var(--text); text-decoration: none; }
+.header-actions { flex-wrap: wrap; justify-content: end; }
+.global-period { display: flex; align-items: center; gap: .35rem; color: var(--muted); font-size: .85rem; }
+.global-period select { max-width: 8rem; padding: .4rem .5rem; border: 1px solid var(--border); border-radius: .4rem; background: var(--surface); color: var(--text); }
 .page-content { width: min(100% - 2rem, 64rem); margin: 2rem auto; }
+.single-page { display: grid; gap: .65rem; }
+.section-nav { position: sticky; top: 4.4rem; z-index: 5; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem; padding: .4rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--surface); }
+.section-nav-button, .section-toggle { width: 100%; border: 0; border-radius: .45rem; background: transparent; color: var(--text); font-weight: 650; text-align: left; cursor: pointer; }
+.section-nav-button { padding: .55rem .6rem; text-align: center; }
+.section-nav-button:hover, .section-toggle:hover { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+.page-section { scroll-margin-top: 8rem; }
+.section-heading { margin: 0; }
+.section-toggle { display: flex; align-items: center; gap: .55rem; padding: .75rem .9rem; font-size: 1.05rem; }
+.section-toggle span { width: 1rem; color: var(--accent); }
+.section-content { padding: .2rem .15rem .8rem; }
+.cost-view-switch { display: flex; gap: .5rem; margin-bottom: .8rem; }
 .page-heading { display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
 .page-heading h1 { margin: 0; }
 .eyebrow { margin: 0 0 .25rem; color: var(--muted); font-size: .75rem; font-weight: 750; letter-spacing: .09em; }
@@ -129,11 +142,13 @@ button, input { font: inherit; }
 .form-error { color: var(--danger); }
 .messages { padding: 0; list-style: none; }
 button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 @media (max-width: 32rem) {
-  .site-header { align-items: flex-start; flex-direction: column; }
-  .header-actions { width: 100%; justify-content: space-between; flex-wrap: wrap; }
-  .main-nav { order: 1; width: 100%; justify-content: space-between; }
+  .site-header { align-items: flex-start; flex-direction: column; padding-right: max(1rem, env(safe-area-inset-right)); padding-left: max(1rem, env(safe-area-inset-left)); }
+  .header-actions { width: 100%; justify-content: space-between; }
+  .global-period { flex: 1; justify-content: space-between; }
+  .global-period select { min-width: 0; flex: 1; }
   .page-heading { align-items: flex-start; flex-direction: column; }
   .period-picker { width: 100%; }
   .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -141,6 +156,9 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
   .movement-detail { min-width: 16rem; }
   .totals-grid { grid-template-columns: 1fr; }
   .undo-notice { align-items: flex-start; flex-direction: column; }
+  .section-nav { top: 7.3rem; }
+  .section-nav-button { padding: .5rem .2rem; font-size: .86rem; }
+  .page-section { scroll-margin-top: 10.5rem; }
   .month-dialog { align-self: end; width: 100%; max-width: none; max-height: 85vh; margin: auto 0 0; border-radius: .9rem .9rem 0 0; }
   .month-dialog-panel { padding: 1rem; }
 }

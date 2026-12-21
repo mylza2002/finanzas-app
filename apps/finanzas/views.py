@@ -104,6 +104,7 @@ def inicio(request):
     contexto = {
         "anio": anio,
         "mes": mes,
+        "mes_nombre": MESES[mes - 1],
         "resumen": resumen,
         "sin_datos": not Item.objects.filter(usuario=request.user).exists()
         and not Ingreso.objects.filter(usuario=request.user).exists()

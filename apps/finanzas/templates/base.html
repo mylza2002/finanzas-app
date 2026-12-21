@@ -7,24 +7,30 @@
     <meta name="color-scheme" content="light dark">
     <title>{% block title %}Finanzas{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'finanzas/app.css' %}">
+    <script src="{% static 'finanzas/vendor/htmx-2.0.11.min.js' %}" defer></script>
+    <script src="{% static 'finanzas/vendor/alpine-3.17.4.min.js' %}" defer></script>
     <script src="{% static 'finanzas/theme.js' %}" defer></script>
   </head>
   <body>
     <header class="site-header">
       <a class="brand" href="{% url 'inicio' %}">💰 Finanzas</a>
       <div class="header-actions">
-        <button class="button button-secondary" type="button" data-theme-toggle aria-label="Cambiar tema">
-          Tema: <span data-theme-label>Automático</span>
-        </button>
         {% if user.is_authenticated %}
-          <nav class="main-nav" aria-label="Navegación principal">
-            <a href="{% url 'inicio' %}">Resumen</a>
-            <a href="{% url 'costos' %}">Costos</a>
-            <a href="{% url 'costos_anio' %}">Costos · Año</a>
-            <a href="{% url 'ingresos' %}">Ingresos</a>
-            <a href="{% url 'gastos' %}">Gastos</a>
-            <a class="button button-primary" href="{% url 'gastos' %}">+ Gasto</a>
-          </nav>
+          <form id="global-period" class="global-period" method="get" action="{% url 'inicio' %}"
+                hx-get="{% url 'inicio' %}" hx-trigger="change from:#global-anio, change from:#global-mes" hx-target="#app-shell"
+                hx-select="#app-shell" hx-swap="outerHTML" hx-push-url="true">
+            <label for="global-anio">Año</label>
+            <select id="global-anio" name="anio" aria-label="Año">
+              {% for opcion in anios_disponibles %}<option value="{{ opcion }}"{% if opcion == anio_global %} selected{% endif %}>{{ opcion }}</option>{% endfor %}
+            </select>
+            <label for="global-mes">Mes</label>
+            <select id="global-mes" name="mes" aria-label="Mes">
+              {% for numero, nombre in meses_globales %}<option value="{{ numero }}"{% if numero == mes_global %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+            </select>
+          </form>
+          <button class="button button-secondary" type="button" data-theme-toggle aria-label="Cambiar tema">
+            Tema: <span data-theme-label>Automático</span>
+          </button>
           <form action="{% url 'logout' %}" method="post">
             {% csrf_token %}
             <button class="button button-secondary" type="submit">Cerrar sesión</button>
@@ -32,7 +38,7 @@
         {% endif %}
       </div>
     </header>
-    <main class="page-content">
+    <main id="app-shell" class="page-content">
       {% if messages %}
         <ul class="messages" aria-live="polite">
           {% for message in messages %}<li>{{ message }}</li>{% endfor %}
