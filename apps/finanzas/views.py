@@ -9,7 +9,7 @@ from django.utils import timezone
 from .forms import CostoForm, GastoForm, IngresoForm, ItemForm, MovimientoEdicionForm, PagoForm
 from .models import Ingreso, Item, Movimiento
 from .services.anios import preparar_anio
-from .services.calculos import detalle_mes, resumen_anual, resumen_mes
+from .services.calculos import datos_anuales, detalle_mes, resumen_mes
 from .services.costos import fijar_costo, marcar_pago
 from .services.errores import ReglaDeNegocio
 from .services.ingresos import registrar_ingreso
@@ -146,13 +146,10 @@ def costos_anio(request):
     except (TypeError, ValueError):
         mes_seleccionado = hoy.month
 
-    preparar_anio(request.user, anio)
-    resumenes = resumen_anual(request.user, anio)
-    lineas_por_mes = {
-        mes: {linea.item.id: linea for linea in detalle_mes(request.user, anio, mes)}
-        for mes in range(1, 13)
-    }
-    items = list(Item.objects.filter(usuario=request.user).order_by("orden", "id"))
+    datos = datos_anuales(request.user, anio)
+    resumenes = datos.resumenes
+    lineas_por_mes = {mes: {linea.item.id: linea for linea in lineas} for mes, lineas in datos.lineas_por_mes.items()}
+    items = list({linea.item.id: linea.item for lines in datos.lineas_por_mes.values() for linea in lines}.values())
     filas = []
     for item in items:
         celdas = [lineas_por_mes[mes].get(item.id) for mes in range(1, 13)]
@@ -180,7 +177,6 @@ def costos_anio(request):
             celdas.append(valor)
         resumen_filas.append({"etiqueta": etiqueta, "celdas": celdas, "total": sum(celdas)})
 
-    detalle = detalle_mes(request.user, anio, mes_seleccionado)
     return render(
         request,
         "costos_anio.html",
@@ -191,10 +187,26 @@ def costos_anio(request):
             "mes_nombre": MESES[mes_seleccionado - 1],
             "filas": filas,
             "resumen_filas": resumen_filas,
-            "detalle": detalle,
+            "detalle": datos.lineas_por_mes[mes_seleccionado],
             "resumen_detalle": resumenes[mes_seleccionado - 1],
+            "preparados": request.GET.get("preparados"),
         },
     )
+
+
+@login_required
+def preparar_costos_anio_view(request):
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    try:
+        anio = int(request.POST["anio"])
+        mes = int(request.POST.get("mes", timezone.localdate().month))
+        if not 1900 <= anio <= 9999 or not 1 <= mes <= 12:
+            raise ValueError
+    except (KeyError, TypeError, ValueError):
+        anio, mes = timezone.localdate().year, timezone.localdate().month
+    creados = preparar_anio(request.user, anio)
+    return redirect(f"{reverse('costos_anio')}?{urlencode({'anio': anio, 'mes': mes, 'preparados': creados})}")
 
 
 @login_required

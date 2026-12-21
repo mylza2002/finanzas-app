@@ -1,6 +1,6 @@
 # Modelo de datos
 
-Implementado en `apps/finanzas/models.py` (fuente de verdad) y migraciones `0001`, `0002`.
+Implementado en `apps/finanzas/models.py` (fuente de verdad) y migraciones `0001`–`0003`.
 
 | Tabla | Campos clave | Restricciones |
 |---|---|---|

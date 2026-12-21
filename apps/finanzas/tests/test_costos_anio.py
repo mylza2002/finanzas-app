@@ -2,12 +2,13 @@ from datetime import date
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
 from ..models import CostoMensual
 from ..services.costos import fijar_costo, marcar_pago
 from ..services.periodos import crear_item
+from ..views import costos_anio
 
 
 class CostosAnioTests(TestCase):
@@ -22,6 +23,11 @@ class CostosAnioTests(TestCase):
 
         response = self.client.get(reverse("costos_anio"), {"anio": 2026, "mes": 5})
 
+        self.assertFalse(CostoMensual.objects.filter(item=item, anio=2026).exists())
+        self.assertContains(response, "Preparar año con los costos fijos del anterior")
+        self.client.post(
+            reverse("preparar_costos_anio"), {"anio": 2026, "mes": 5}, follow=True
+        )
         costo_copiado = CostoMensual.objects.get(item=item, anio=2026, mes=5)
         self.assertEqual((costo_copiado.monto, costo_copiado.pagado), (90_000, False))
         self.assertContains(response, "Internet")
@@ -30,6 +36,16 @@ class CostosAnioTests(TestCase):
         self.assertContains(response, 'href="?anio=2026&amp;mes=4"')
         self.assertContains(response, 'href="?anio=2026&amp;mes=6"')
         self.assertEqual(response.content.count(b'class="month-selected"'), 11)
+
+    def test_get_anual_no_escribe_y_preparar_requiere_post(self):
+        item = crear_item(self.usuario, "Internet", "fijo", 2025, 5)
+        fijar_costo(item, 2025, 5, 90_000)
+
+        self.client.get(reverse("costos_anio"), {"anio": 2026})
+        get_preparar = self.client.get(reverse("preparar_costos_anio"), {"anio": 2026})
+
+        self.assertEqual(get_preparar.status_code, 405)
+        self.assertFalse(CostoMensual.objects.filter(item=item, anio=2026).exists())
 
     def test_abrir_de_nuevo_es_idempotente_y_filtra_datos_de_otro_usuario(self):
         propio = crear_item(self.usuario, "Internet", "fijo", 2025, 3)
@@ -43,6 +59,8 @@ class CostosAnioTests(TestCase):
 
         self.assertContains(response, "Internet")
         self.assertNotContains(response, "Privado")
+        self.assertFalse(CostoMensual.objects.filter(item=propio, anio=2026).exists())
+        self.client.post(reverse("preparar_costos_anio"), {"anio": 2026, "mes": 3})
         self.assertEqual(CostoMensual.objects.filter(item=propio, anio=2026).count(), 1)
         self.assertFalse(CostoMensual.objects.filter(item=ajeno, anio=2026).exists())
 
@@ -57,3 +75,16 @@ class CostosAnioTests(TestCase):
         response = self.client.get(reverse("costos_anio"))
         self.assertEqual(response.status_code, 302)
         self.assertIn(reverse("login"), response.url)
+
+    def test_vista_anual_usa_maximo_cinco_consultas_sin_crecer_con_items(self):
+        request_factory = RequestFactory()
+        for cantidad in (1, 25):
+            for numero in range(cantidad):
+                crear_item(self.usuario, f"Ítem {cantidad}-{numero}", "fijo", 2026, 1)
+            request = request_factory.get("/costos/anio/", {"anio": "2026", "mes": "1"})
+            request.user = self.usuario
+
+            with self.assertNumQueries(5):
+                response = costos_anio(request)
+
+            self.assertEqual(response.status_code, 200)

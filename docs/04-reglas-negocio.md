@@ -35,7 +35,7 @@ Valor entero > 0; mes 1..12; si hay ítem: del mismo usuario, **variable** y **a
 Fijo→variable: por cada mes con monto > 0 **sin** movimientos, crea «Valor fijo anterior». Variable→fijo: `monto` mensual = suma de movimientos (se conservan). Repetir el ciclo no duplica.
 
 ## Año nuevo (`services/anios.py`)
-Copia los costos de ítems fijos del año anterior más reciente (sin pagos, movimientos ni ingresos). Idempotente.
+La acción POST explícita copia costos fijos solo del año calendario inmediatamente anterior (sin pagos, movimientos ni ingresos). GET no prepara ni escribe. Es idempotente y no encadena años intermedios sin datos.
 
 ## Validaciones de entrada
 Montos enteros ≥ 0 (costo) o > 0 (movimiento, ingreso); nombre de ítem no vacío; descripción ≤ 200; mes 1..12.

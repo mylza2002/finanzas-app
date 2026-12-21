@@ -13,6 +13,13 @@
     <a class="button button-secondary" href="{% url 'costos' %}?anio={{ anio }}&amp;mes={{ mes_seleccionado }}">Mes</a>
     <span class="button button-primary" aria-current="page">Año</span>
   </nav>
+  <section class="card year-prepare-card">
+    <form method="post" action="{% url 'preparar_costos_anio' %}">
+      {% csrf_token %}<input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="mes" value="{{ mes_seleccionado }}">
+      <button class="button button-secondary" type="submit">Preparar año con los costos fijos del anterior</button>
+    </form>
+    {% if preparados != None %}<p class="muted" role="status">Se copiaron {{ preparados }} costos fijos nuevos del año anterior.</p>{% endif %}
+  </section>
   <section class="card year-grid-card">
     <h2>Costos por mes</h2>
     <p class="muted">El mes {{ mes_seleccionado }} está resaltado. Selecciona cualquier importe para ver el detalle del mes.</p>
