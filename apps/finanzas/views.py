@@ -5,6 +5,7 @@ from django.http import Http404, HttpResponseNotAllowed
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.vary import vary_on_headers
 
 from .forms import CostoForm, GastoForm, IngresoForm, ItemForm, MovimientoEdicionForm, PagoForm
 from .models import Ingreso, Item, Movimiento
@@ -98,6 +99,7 @@ def _costos_context(request, anio, mes):
 
 
 @login_required
+@vary_on_headers("HX-Request")
 def inicio(request):
     anio, mes = _periodo(request)
     resumen = resumen_mes(request.user, anio, mes)
@@ -114,6 +116,7 @@ def inicio(request):
 
 
 @login_required
+@vary_on_headers("HX-Request")
 def costos(request):
     anio, mes = _periodo(request)
     contexto = _costos_context(request, anio, mes)
@@ -132,6 +135,7 @@ def costos(request):
 
 
 @login_required
+@vary_on_headers("HX-Request")
 def costos_anio(request):
     hoy = timezone.localdate()
     try:
@@ -254,6 +258,7 @@ def marcar_pago_view(request, item_id, anio, mes):
 
 
 @login_required
+@vary_on_headers("HX-Request")
 def ingresos(request):
     anio, mes = _periodo(request)
     queryset = list(Ingreso.objects.filter(usuario=request.user, anio=anio, mes=mes).order_by("id"))

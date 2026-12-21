@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
@@ -26,6 +26,13 @@ class ShellTests(TestCase):
         self.assertContains(response, 'aria-expanded="true"')
         self.assertEqual(response.content.count(b'aria-expanded="false"'), 2)
 
+    def test_continua_registrando_no_aparece_con_datos(self):
+        Item.objects.create(usuario=self.usuario, nombre="Arriendo", tipo=Item.Tipo.FIJO)
+
+        response = self.client.get(reverse("inicio"))
+
+        self.assertNotContains(response, "Continúa registrando")
+
     def test_htmx_y_alpine_se_cargan_desde_static_local_sin_cdn(self):
         response = self.client.get(reverse("inicio"))
 
@@ -33,6 +40,51 @@ class ShellTests(TestCase):
         self.assertContains(response, "/static/finanzas/vendor/alpine-3.17.4.min.js")
         self.assertNotContains(response, "cdn.jsdelivr.net")
         self.assertNotContains(response, "unpkg.com")
+
+    def test_no_hay_referencias_a_cdn_en_plantillas(self):
+        for ruta in (reverse("inicio"), reverse("costos"), reverse("costos_anio"), reverse("ingresos")):
+            with self.subTest(ruta=ruta):
+                response = self.client.get(ruta)
+                self.assertNotContains(response, "cdn.")
+                self.assertNotContains(response, "unpkg.com")
+
+    def test_respuestas_completas_y_htmx_varian_por_header_y_son_pagina_completa(self):
+        for ruta in (reverse("inicio"), reverse("costos"), reverse("costos_anio"), reverse("ingresos")):
+            for es_htmx in (False, True):
+                with self.subTest(ruta=ruta, es_htmx=es_htmx):
+                    headers = {"HTTP_HX_REQUEST": "true"} if es_htmx else {}
+                    response = self.client.get(ruta, {"anio": 2026, "mes": 11}, **headers)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn("hx-request", response.headers.get("Vary", "").lower())
+                    self.assertContains(response, "<!doctype html>")
+
+    def test_secciones_diferidas_muestran_reintentar_si_falla_la_peticion(self):
+        response = self.client.get(reverse("inicio"))
+
+        self.assertContains(response, 'hx-on::response-error=')
+        self.assertContains(response, 'hx-on::send-error=')
+        self.assertContains(response, "No se pudo cargar Costos y pagos")
+        self.assertContains(response, "No se pudo cargar Ingresos")
+        self.assertEqual(response.content.count(b">Reintentar</button>"), 2)
+
+    def test_post_htmx_requiere_csrf_y_usa_token_de_cabecera(self):
+        cliente = Client(enforce_csrf_checks=True)
+        cliente.force_login(self.usuario)
+        ruta = reverse("crear_item")
+        datos = {"anio": 2026, "mes": 11, "nombre": "Prueba CSRF", "tipo": "fijo"}
+
+        rechazado = cliente.post(ruta, datos, HTTP_HX_REQUEST="true")
+        self.assertEqual(rechazado.status_code, 403)
+
+        cliente.get(reverse("inicio"))
+        token = cliente.cookies["csrftoken"].value
+        aceptado = cliente.post(
+            ruta,
+            datos,
+            HTTP_HX_REQUEST="true",
+            HTTP_X_CSRFTOKEN=token,
+        )
+        self.assertEqual(aceptado.status_code, 302)
 
     def test_rutas_profunda_existentes_se_conservan(self):
         self.assertEqual(reverse("inicio"), "/")

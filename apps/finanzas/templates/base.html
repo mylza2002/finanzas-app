@@ -11,7 +11,7 @@
     <script src="{% static 'finanzas/vendor/alpine-3.17.4.min.js' %}" defer></script>
     <script src="{% static 'finanzas/theme.js' %}" defer></script>
   </head>
-  <body>
+  <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
     <header class="site-header">
       <a class="brand" href="{% url 'inicio' %}">💰 Finanzas</a>
       <div class="header-actions">

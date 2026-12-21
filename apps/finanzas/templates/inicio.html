@@ -34,15 +34,6 @@
               <button class="button button-secondary" type="button" @click="$refs.ingresosToggle.click(); $nextTick(() => $refs.ingresosSection.scrollIntoView({behavior: 'smooth'}))">Registra tu sueldo</button>
             </div>
           </section>
-        {% else %}
-          <section class="card continue-card">
-            <h3>Continúa registrando</h3>
-            <p class="muted">Saldo proyectado al pagar lo pendiente: <strong>{{ resumen.saldo_proyectado|cop }}</strong></p>
-            <div class="action-row">
-              <button class="button button-primary" type="button" @click="$refs.costosToggle.click(); $nextTick(() => $refs.costosSection.scrollIntoView({behavior: 'smooth'}))">Ver costos y pagos</button>
-              <button class="button button-secondary" type="button" @click="$refs.ingresosToggle.click(); $nextTick(() => $refs.ingresosSection.scrollIntoView({behavior: 'smooth'}))">Agregar ingreso</button>
-            </div>
-          </section>
         {% endif %}
       </div>
     </section>
@@ -56,7 +47,15 @@
           <span aria-hidden="true" x-text="secciones.costos ? '▾' : '▸'">▸</span> Costos y pagos
         </button>
       </h2>
-      <div id="section-costos-content" class="section-content" x-show="secciones.costos" x-cloak></div>
+      <div id="section-costos-content" class="section-content" x-show="secciones.costos" x-cloak
+           hx-on::response-error="this.querySelector('[data-load-error]').hidden = false"
+           hx-on::send-error="this.querySelector('[data-load-error]').hidden = false">
+        <div class="section-load-error" data-load-error hidden role="alert">
+          No se pudo cargar Costos y pagos. Revisa la conexión e inténtalo de nuevo.
+          <button class="button button-secondary" type="button" hx-get="{% url 'costos' %}?anio={{ anio }}&amp;mes={{ mes }}"
+                  hx-select="#cost-month-panel" hx-target="#section-costos-content" hx-swap="innerHTML">Reintentar</button>
+        </div>
+      </div>
     </section>
 
     <section id="section-ingresos" class="page-section" x-ref="ingresosSection">
@@ -68,7 +67,15 @@
           <span aria-hidden="true" x-text="secciones.ingresos ? '▾' : '▸'">▸</span> Ingresos
         </button>
       </h2>
-      <div id="section-ingresos-content" class="section-content" x-show="secciones.ingresos" x-cloak></div>
+      <div id="section-ingresos-content" class="section-content" x-show="secciones.ingresos" x-cloak
+           hx-on::response-error="this.querySelector('[data-load-error]').hidden = false"
+           hx-on::send-error="this.querySelector('[data-load-error]').hidden = false">
+        <div class="section-load-error" data-load-error hidden role="alert">
+          No se pudo cargar Ingresos. Revisa la conexión e inténtalo de nuevo.
+          <button class="button button-secondary" type="button" hx-get="{% url 'ingresos' %}?anio={{ anio }}&amp;mes={{ mes }}"
+                  hx-select="#income-panel" hx-target="#section-ingresos-content" hx-swap="innerHTML">Reintentar</button>
+        </div>
+      </div>
     </section>
   </div>
 {% endblock %}

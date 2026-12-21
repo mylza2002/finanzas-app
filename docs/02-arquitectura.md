@@ -67,3 +67,9 @@ Sesiones + CSRF; contraseñas con validadores de Django; limitación de intentos
 - **Consumo:** `detalle_mes` y la suma de Adicional en `resumen_mes` filtran `anulado_en IS NULL`; `resumen_anual` usa `datos_anuales`, que agrupa solo movimientos activos. `por_pagar` usa `detalle_mes`. `cambiar_tipo` ignora anulados al crear movimientos de fijo a variable y al sumar variable a fijo. `preparar_anio` copia exclusivamente filas `CostoMensual` de ítems fijos, no consulta ni copia movimientos. El registro por `client_uuid` encuentra también filas anuladas y rechaza reutilizar ese UUID, en vez de devolver el gasto eliminado como si siguiera activo.
 - **Recuperación/retención:** tras cinco segundos no se puede Deshacer desde la aplicación. Un administrador puede encontrar el registro filtrando anulados y restaurarlo editando `anulado_en` a vacío/NULL. No hay tarea ni política de purga; se conserva hasta una eliminación administrativa explícita.
 - **Migración:** `0003_movimiento_anulado_en` solo añade una columna nullable sin valor por defecto; las filas existentes quedan con NULL y conservan su estado activo. Es reversible al eliminar esa columna.
+
+### Deuda de seguridad — Content Security Policy y Alpine
+
+- La aplicación todavía no envía una cabecera Content-Security-Policy. La compilación estándar de Alpine usa `Function()` para evaluar expresiones de atributos y una CSP estricta requiere permitir `'unsafe-eval'` en `script-src`.
+- Antes de habilitar CSP, evaluar la compilación CSP de Alpine.js y trasladar la lógica de expresiones complejas a componentes registrados. La compilación CSP puede ejecutar expresiones comunes sin `'unsafe-eval'`; confirmar compatibilidad con las expresiones actuales mediante pruebas del navegador antes de cambiar el archivo estático.
+- Referencia: [Alpine.js — CSP Build](https://alpinejs.dev/advanced/csp).
