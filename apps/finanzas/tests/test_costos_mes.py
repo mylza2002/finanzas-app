@@ -96,7 +96,7 @@ class CostosMesErroresTests(CostosMesBase):
         with patch("apps.finanzas.views.timezone.localdate", return_value=date(2026, 12, 1)):
             response = self.client.get(reverse("costos"), {"anio": "x", "mes": "13"})
 
-        self.assertContains(response, "12/2026")
+        self.assertContains(response, "Diciembre 2026")
 
     def test_rechaza_tipo_item_invalido_y_forma_costo_variable(self):
         response = self.client.post(

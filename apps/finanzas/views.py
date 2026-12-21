@@ -75,6 +75,7 @@ def _costos_context(request, anio, mes):
     contexto = {
         "anio": anio,
         "mes": mes,
+        "mes_nombre": MESES[mes - 1],
         "lineas": lineas,
         "resumen": resumen_mes(request.user, anio, mes),
         "movimientos_por_item": por_item,
@@ -131,7 +132,8 @@ def costos(request):
                 return _periodo_redirect("costos", anio, mes)
         return _render_form(request, "costos.html", contexto, form, 422)
     contexto["item_form"] = ItemForm(initial={"anio": anio, "mes": mes})
-    return render(request, "costos.html", contexto)
+    template = "partials/costos_mes_panel.html" if request.headers.get("HX-Request") == "true" else "costos.html"
+    return render(request, template, contexto)
 
 
 @login_required
@@ -182,10 +184,7 @@ def costos_anio(request):
             celdas.append(valor)
         resumen_filas.append({"etiqueta": etiqueta, "celdas": celdas, "total": sum(celdas)})
 
-    return render(
-        request,
-        "costos_anio.html",
-        {
+    contexto = {
             "anio": anio,
             "meses": range(1, 13),
             "mes_seleccionado": mes_seleccionado,
@@ -200,8 +199,9 @@ def costos_anio(request):
                 item__tipo=Item.Tipo.FIJO,
                 anio=anio - 1,
             ).exists(),
-        },
-    )
+        }
+    template = "partials/costos_anio_panel.html" if request.headers.get("HX-Request") == "true" else "costos_anio.html"
+    return render(request, template, contexto)
 
 
 @login_required
@@ -271,6 +271,7 @@ def ingresos(request):
     contexto = {
         "anio": anio,
         "mes": mes,
+        "mes_nombre": MESES[mes - 1],
         "ingresos": queryset,
         "categorias": (
             (
@@ -301,12 +302,9 @@ def ingresos(request):
             else:
                 return _periodo_redirect("ingresos", anio, mes)
         return _render_form(request, "ingresos.html", contexto, form, 422)
-    return _render_form(
-        request,
-        "ingresos.html",
-        contexto,
-        IngresoForm(initial={"anio": anio, "mes": mes, "categoria": Ingreso.Categoria.SUELDO}),
-    )
+    contexto["form"] = IngresoForm(initial={"anio": anio, "mes": mes, "categoria": Ingreso.Categoria.SUELDO})
+    template = "partials/ingresos_panel.html" if request.headers.get("HX-Request") == "true" else "ingresos.html"
+    return render(request, template, contexto)
 
 
 @login_required
@@ -315,7 +313,7 @@ def gastos(request):
     movimientos = request.user.movimientos.filter(
         anio=anio, mes=mes, anulado_en__isnull=True
     ).select_related("item").order_by("-id")
-    contexto = {"anio": anio, "mes": mes, "movimientos": movimientos}
+    contexto = {"anio": anio, "mes": mes, "mes_nombre": MESES[mes - 1], "movimientos": movimientos}
     return _render_form(
         request, "gastos.html", contexto, GastoForm(usuario=request.user, initial={"anio": anio, "mes": mes})
     )

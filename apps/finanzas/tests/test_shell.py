@@ -48,15 +48,47 @@ class ShellTests(TestCase):
                 self.assertNotContains(response, "cdn.")
                 self.assertNotContains(response, "unpkg.com")
 
-    def test_respuestas_completas_y_htmx_varian_por_header_y_son_pagina_completa(self):
-        for ruta in (reverse("inicio"), reverse("costos"), reverse("costos_anio"), reverse("ingresos")):
+    def test_respuestas_htmx_son_fragmentos_y_navegacion_normal_pagina_completa(self):
+        fragmentos = {
+            reverse("costos"): b'id="cost-month-panel"',
+            reverse("costos_anio"): b'id="cost-year-panel"',
+            reverse("ingresos"): b'id="income-panel"',
+        }
+        for ruta in (reverse("inicio"), *fragmentos):
             for es_htmx in (False, True):
                 with self.subTest(ruta=ruta, es_htmx=es_htmx):
                     headers = {"HTTP_HX_REQUEST": "true"} if es_htmx else {}
                     response = self.client.get(ruta, {"anio": 2026, "mes": 11}, **headers)
                     self.assertEqual(response.status_code, 200)
                     self.assertIn("hx-request", response.headers.get("Vary", "").lower())
-                    self.assertContains(response, "<!doctype html>")
+                    if es_htmx and ruta != reverse("inicio"):
+                        self.assertNotContains(response, "<!doctype html>")
+                        self.assertIn(fragmentos[ruta], response.content)
+                    else:
+                        self.assertContains(response, "<!doctype html>")
+
+    def test_selectores_globales_son_los_unicos_selectores_de_periodo(self):
+        response = self.client.get(reverse("inicio"))
+
+        self.assertContains(response, 'id="global-anio"')
+        self.assertContains(response, 'id="global-mes"')
+        for ruta in (reverse("costos"), reverse("costos_anio"), reverse("ingresos"), reverse("gastos")):
+            with self.subTest(ruta=ruta):
+                response = self.client.get(ruta, {"anio": 2026, "mes": 11})
+                self.assertNotContains(response, 'class="period-picker"')
+                self.assertNotContains(response, ">Ver</button>")
+
+    def test_seccion_htmx_omite_shell_y_reduce_kilobytes(self):
+        query = {"anio": 2026, "mes": 11}
+        pagina = self.client.get(reverse("costos"), query)
+        with CaptureQueriesContext(connection) as consultas:
+            fragmento = self.client.get(reverse("costos"), query, HTTP_HX_REQUEST="true")
+
+        self.assertEqual(fragmento.status_code, 200)
+        self.assertIn(b'id="cost-month-panel"', fragmento.content)
+        self.assertNotIn(b"<!doctype html>", fragmento.content.lower())
+        self.assertLess(len(fragmento.content), len(pagina.content))
+        self.assertGreater(len(consultas), 0)
 
     def test_secciones_diferidas_muestran_reintentar_si_falla_la_peticion(self):
         response = self.client.get(reverse("inicio"))
