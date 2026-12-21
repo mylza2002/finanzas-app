@@ -2,6 +2,11 @@
 {% load finanzas %}
 {% block title %}Costos y pagos · Finanzas{% endblock %}
 {% block content %}
+  <div id="cost-month-panel">
+    <nav class="cost-view-switch" role="group" aria-label="Vista de Costos y pagos">
+      <span class="button button-primary" aria-current="page">Mes</span>
+      <a class="button button-secondary" href="{% url 'costos_anio' %}?anio={{ anio }}&amp;mes={{ mes }}" hx-get="{% url 'costos_anio' %}?anio={{ anio }}&amp;mes={{ mes }}" hx-select="#cost-year-panel" hx-target="#section-costos-content" hx-swap="innerHTML">Año</a>
+    </nav>
   <div class="page-heading">
     <div><p class="eyebrow">COSTOS Y PAGOS · MES</p><h1>{{ mes }}/{{ anio }}</h1></div>
     <form class="period-picker" method="get" aria-label="Elegir mes">
@@ -92,4 +97,5 @@
       <button class="button button-primary" type="submit">Crear ítem</button>
     </form>
   </section>
+  </div>
 {% endblock %}

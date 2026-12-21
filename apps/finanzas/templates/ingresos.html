@@ -2,6 +2,7 @@
 {% load finanzas %}
 {% block title %}Ingresos · Finanzas{% endblock %}
 {% block content %}
+  <div id="income-panel">
   <div class="page-heading"><div><p class="eyebrow">INGRESOS</p><h1>{{ mes }}/{{ anio }}</h1></div>
     <form class="period-picker" method="get"><label>Año <input type="number" name="anio" min="1900" max="9999" value="{{ anio }}"></label><label>Mes <input type="number" name="mes" min="1" max="12" value="{{ mes }}"></label><button class="button button-secondary">Ver</button></form>
   </div>
@@ -21,5 +22,6 @@
         <button class="button button-primary" type="submit">Guardar ingreso</button>
       </form>
     </section>
+  </div>
   </div>
 {% endblock %}

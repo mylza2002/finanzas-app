@@ -5,9 +5,10 @@ from django.http import Http404, HttpResponseNotAllowed
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.vary import vary_on_headers
 
 from .forms import CostoForm, GastoForm, IngresoForm, ItemForm, MovimientoEdicionForm, PagoForm
-from .models import Ingreso, Item, Movimiento
+from .models import CostoMensual, Ingreso, Item, Movimiento
 from .services.anios import preparar_anio
 from .services.calculos import datos_anuales, detalle_mes, resumen_mes
 from .services.costos import fijar_costo, marcar_pago
@@ -98,12 +99,14 @@ def _costos_context(request, anio, mes):
 
 
 @login_required
+@vary_on_headers("HX-Request")
 def inicio(request):
     anio, mes = _periodo(request)
     resumen = resumen_mes(request.user, anio, mes)
     contexto = {
         "anio": anio,
         "mes": mes,
+        "mes_nombre": MESES[mes - 1],
         "resumen": resumen,
         "sin_datos": not Item.objects.filter(usuario=request.user).exists()
         and not Ingreso.objects.filter(usuario=request.user).exists()
@@ -113,6 +116,7 @@ def inicio(request):
 
 
 @login_required
+@vary_on_headers("HX-Request")
 def costos(request):
     anio, mes = _periodo(request)
     contexto = _costos_context(request, anio, mes)
@@ -131,6 +135,7 @@ def costos(request):
 
 
 @login_required
+@vary_on_headers("HX-Request")
 def costos_anio(request):
     hoy = timezone.localdate()
     try:
@@ -190,6 +195,11 @@ def costos_anio(request):
             "detalle": datos.lineas_por_mes[mes_seleccionado],
             "resumen_detalle": resumenes[mes_seleccionado - 1],
             "preparados": request.GET.get("preparados"),
+            "tiene_costos_fijos_previos": CostoMensual.objects.filter(
+                item__usuario=request.user,
+                item__tipo=Item.Tipo.FIJO,
+                anio=anio - 1,
+            ).exists(),
         },
     )
 
@@ -253,6 +263,7 @@ def marcar_pago_view(request, item_id, anio, mes):
 
 
 @login_required
+@vary_on_headers("HX-Request")
 def ingresos(request):
     anio, mes = _periodo(request)
     queryset = list(Ingreso.objects.filter(usuario=request.user, anio=anio, mes=mes).order_by("id"))

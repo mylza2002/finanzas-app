@@ -1,0 +1,129 @@
+from django.contrib.auth import get_user_model
+from django.db import connection
+from django.test import Client, TestCase
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+
+from apps.finanzas.models import Item, ItemPeriodo
+
+
+class ShellTests(TestCase):
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_user("ana", password="Clave-de-prueba-123")
+        self.client.force_login(self.usuario)
+
+    def test_shell_principal_tiene_tres_secciones_y_solo_renderiza_resumen(self):
+        response = self.client.get(reverse("inicio"), {"anio": 2026, "mes": 11})
+
+        self.assertEqual(response.content.count(b"data-section-button"), 3)
+        self.assertContains(response, "Noviembre 2026")
+        self.assertContains(response, 'id="section-resumen-content"')
+        self.assertContains(response, 'id="section-costos-content"')
+        self.assertContains(response, 'id="section-ingresos-content"')
+        self.assertNotContains(response, 'id="cost-month-panel"')
+        self.assertNotContains(response, 'id="cost-year-panel"')
+        self.assertNotContains(response, 'id="income-panel"')
+        self.assertContains(response, 'aria-expanded="true"')
+        self.assertEqual(response.content.count(b'aria-expanded="false"'), 2)
+
+    def test_continua_registrando_no_aparece_con_datos(self):
+        Item.objects.create(usuario=self.usuario, nombre="Arriendo", tipo=Item.Tipo.FIJO)
+
+        response = self.client.get(reverse("inicio"))
+
+        self.assertNotContains(response, "Continúa registrando")
+
+    def test_htmx_y_alpine_se_cargan_desde_static_local_sin_cdn(self):
+        response = self.client.get(reverse("inicio"))
+
+        self.assertContains(response, "/static/finanzas/vendor/htmx-2.0.11.min.js")
+        self.assertContains(response, "/static/finanzas/vendor/alpine-3.17.4.min.js")
+        self.assertNotContains(response, "cdn.jsdelivr.net")
+        self.assertNotContains(response, "unpkg.com")
+
+    def test_no_hay_referencias_a_cdn_en_plantillas(self):
+        for ruta in (reverse("inicio"), reverse("costos"), reverse("costos_anio"), reverse("ingresos")):
+            with self.subTest(ruta=ruta):
+                response = self.client.get(ruta)
+                self.assertNotContains(response, "cdn.")
+                self.assertNotContains(response, "unpkg.com")
+
+    def test_respuestas_completas_y_htmx_varian_por_header_y_son_pagina_completa(self):
+        for ruta in (reverse("inicio"), reverse("costos"), reverse("costos_anio"), reverse("ingresos")):
+            for es_htmx in (False, True):
+                with self.subTest(ruta=ruta, es_htmx=es_htmx):
+                    headers = {"HTTP_HX_REQUEST": "true"} if es_htmx else {}
+                    response = self.client.get(ruta, {"anio": 2026, "mes": 11}, **headers)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn("hx-request", response.headers.get("Vary", "").lower())
+                    self.assertContains(response, "<!doctype html>")
+
+    def test_secciones_diferidas_muestran_reintentar_si_falla_la_peticion(self):
+        response = self.client.get(reverse("inicio"))
+
+        self.assertContains(response, 'hx-on::response-error=')
+        self.assertContains(response, 'hx-on::send-error=')
+        self.assertContains(response, "No se pudo cargar Costos y pagos")
+        self.assertContains(response, "No se pudo cargar Ingresos")
+        self.assertEqual(response.content.count(b">Reintentar</button>"), 2)
+
+    def test_post_htmx_requiere_csrf_y_usa_token_de_cabecera(self):
+        cliente = Client(enforce_csrf_checks=True)
+        cliente.force_login(self.usuario)
+        ruta = reverse("crear_item")
+        datos = {"anio": 2026, "mes": 11, "nombre": "Prueba CSRF", "tipo": "fijo"}
+
+        rechazado = cliente.post(ruta, datos, HTTP_HX_REQUEST="true")
+        self.assertEqual(rechazado.status_code, 403)
+
+        cliente.get(reverse("inicio"))
+        token = cliente.cookies["csrftoken"].value
+        aceptado = cliente.post(
+            ruta,
+            datos,
+            HTTP_HX_REQUEST="true",
+            HTTP_X_CSRFTOKEN=token,
+        )
+        self.assertEqual(aceptado.status_code, 302)
+
+    def test_rutas_profunda_existentes_se_conservan(self):
+        self.assertEqual(reverse("inicio"), "/")
+        self.assertEqual(reverse("resumen"), "/resumen/")
+        self.assertEqual(reverse("costos"), "/costos/")
+        self.assertEqual(reverse("costos_anio"), "/costos/anio/")
+        self.assertEqual(reverse("ingresos"), "/ingresos/")
+        self.assertEqual(reverse("gastos"), "/gastos/")
+
+    def test_consultas_no_crecen_con_items_en_carga_inicial_y_secciones(self):
+        def medir(url):
+            with CaptureQueriesContext(connection) as consultas:
+                response = self.client.get(url, {"anio": 2026, "mes": 11})
+            self.assertEqual(response.status_code, 200)
+            return len(consultas)
+
+        def agregar_items(desde, cantidad):
+            for indice in range(desde, desde + cantidad):
+                item = Item.objects.create(
+                    usuario=self.usuario,
+                    nombre=f"Ítem {indice}",
+                    tipo=Item.Tipo.FIJO,
+                )
+                ItemPeriodo.objects.create(item=item, desde="2020-01-01")
+
+        rutas = {
+            "inicio": reverse("inicio"),
+            "costos_mes": reverse("costos"),
+            "costos_anio": reverse("costos_anio"),
+            "ingresos": reverse("ingresos"),
+        }
+        agregar_items(0, 1)
+        conteos_uno = {nombre: medir(url) for nombre, url in rutas.items()}
+
+        agregar_items(1, 24)
+        conteos_veinticinco = {nombre: medir(url) for nombre, url in rutas.items()}
+
+        self.assertEqual(conteos_uno, conteos_veinticinco)
+        self.assertLessEqual(conteos_uno["inicio"], 15)
+        self.assertLessEqual(conteos_uno["costos_mes"], 20)
+        self.assertLessEqual(conteos_uno["costos_anio"], 20)
+        self.assertLessEqual(conteos_uno["ingresos"], 20)

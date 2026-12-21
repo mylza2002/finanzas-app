@@ -1,44 +1,81 @@
 {% extends "base.html" %}
 {% load finanzas %}
-
-{% block title %}Resumen · Finanzas{% endblock %}
-
+{% block title %}{{ mes_nombre }} {{ anio }} · Finanzas{% endblock %}
 {% block content %}
-  <div class="page-heading">
-    <div><p class="eyebrow">RESUMEN</p><h1>{{ mes }}/{{ anio }}</h1></div>
-    <form class="period-picker" method="get" aria-label="Elegir mes">
-      <label>Año <input type="number" name="anio" min="1900" max="9999" value="{{ anio }}"></label>
-      <label>Mes <input type="number" name="mes" min="1" max="12" value="{{ mes }}"></label>
-      <button class="button button-secondary" type="submit">Ver</button>
-    </form>
+  <div class="single-page" x-data="{ secciones: { resumen: true, costos: false, ingresos: false } }">
+    <nav class="section-nav" aria-label="Secciones">
+      <button class="section-nav-button" data-section-button type="button" @click="if (!secciones.resumen) $refs.resumenToggle.click(); $nextTick(() => $refs.resumenSection.scrollIntoView({behavior: 'smooth', block: 'start'}))">Resumen</button>
+      <button class="section-nav-button" data-section-button type="button" @click="if (!secciones.costos) $refs.costosToggle.click(); $nextTick(() => $refs.costosSection.scrollIntoView({behavior: 'smooth', block: 'start'}))">Costos y pagos</button>
+      <button class="section-nav-button" data-section-button type="button" @click="if (!secciones.ingresos) $refs.ingresosToggle.click(); $nextTick(() => $refs.ingresosSection.scrollIntoView({behavior: 'smooth', block: 'start'}))">Ingresos</button>
+    </nav>
+
+    <section id="section-resumen" class="page-section" x-ref="resumenSection">
+      <h2 class="section-heading">
+        <button x-ref="resumenToggle" class="section-toggle" type="button" aria-expanded="true" aria-controls="section-resumen-content"
+                :aria-expanded="secciones.resumen.toString()" @click="secciones.resumen = !secciones.resumen">
+          <span aria-hidden="true" x-text="secciones.resumen ? '▾' : '▸'">▾</span> Resumen
+        </button>
+      </h2>
+      <div id="section-resumen-content" class="section-content" x-show="secciones.resumen" x-cloak>
+        <div class="page-heading"><div><p class="eyebrow">RESUMEN</p><h1>{{ mes_nombre }} {{ anio }}</h1></div></div>
+        <section class="summary-grid" aria-label="Resumen del mes">
+          <article class="card summary-card"><span>Ingresos</span><strong>{{ resumen.ingresos|cop }}</strong></article>
+          <article class="card summary-card"><span>Gastado</span><strong>{{ resumen.gastado|cop }}</strong></article>
+          <article class="card summary-card"><span>Saldo actual</span><strong>{{ resumen.saldo_actual|cop }}</strong></article>
+          <article class="card summary-card"><span>Pendiente por pagar</span><strong>{{ resumen.pendiente|cop }}</strong></article>
+        </section>
+        {% if sin_datos %}
+          <section class="card empty-state">
+            <p class="eyebrow">EMPIEZA POR AQUÍ</p>
+            <h3>Empieza registrando tus ingresos y tus costos</h3>
+            <p class="muted">Crea tu primer ítem y registra tu sueldo. Después podrás agregar tus gastos del mes.</p>
+            <div class="action-row">
+              <button class="button button-primary" type="button" @click="$refs.costosToggle.click(); $nextTick(() => $refs.costosSection.scrollIntoView({behavior: 'smooth'}))">Crea tu primer ítem</button>
+              <button class="button button-secondary" type="button" @click="$refs.ingresosToggle.click(); $nextTick(() => $refs.ingresosSection.scrollIntoView({behavior: 'smooth'}))">Registra tu sueldo</button>
+            </div>
+          </section>
+        {% endif %}
+      </div>
+    </section>
+
+    <section id="section-costos" class="page-section" x-ref="costosSection">
+      <h2 class="section-heading">
+        <button x-ref="costosToggle" class="section-toggle" type="button" aria-expanded="false" aria-controls="section-costos-content"
+                :aria-expanded="secciones.costos.toString()" @click="secciones.costos = !secciones.costos"
+                hx-get="{% url 'costos' %}?anio={{ anio }}&amp;mes={{ mes }}" hx-trigger="click once"
+                hx-target="#section-costos-content" hx-select="#cost-month-panel" hx-swap="innerHTML">
+          <span aria-hidden="true" x-text="secciones.costos ? '▾' : '▸'">▸</span> Costos y pagos
+        </button>
+      </h2>
+      <div id="section-costos-content" class="section-content" x-show="secciones.costos" x-cloak
+           hx-on::response-error="this.querySelector('[data-load-error]').hidden = false"
+           hx-on::send-error="this.querySelector('[data-load-error]').hidden = false">
+        <div class="section-load-error" data-load-error hidden role="alert">
+          No se pudo cargar Costos y pagos. Revisa la conexión e inténtalo de nuevo.
+          <button class="button button-secondary" type="button" hx-get="{% url 'costos' %}?anio={{ anio }}&amp;mes={{ mes }}"
+                  hx-select="#cost-month-panel" hx-target="#section-costos-content" hx-swap="innerHTML">Reintentar</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="section-ingresos" class="page-section" x-ref="ingresosSection">
+      <h2 class="section-heading">
+        <button x-ref="ingresosToggle" class="section-toggle" type="button" aria-expanded="false" aria-controls="section-ingresos-content"
+                :aria-expanded="secciones.ingresos.toString()" @click="secciones.ingresos = !secciones.ingresos"
+                hx-get="{% url 'ingresos' %}?anio={{ anio }}&amp;mes={{ mes }}" hx-trigger="click once"
+                hx-target="#section-ingresos-content" hx-select="#income-panel" hx-swap="innerHTML">
+          <span aria-hidden="true" x-text="secciones.ingresos ? '▾' : '▸'">▸</span> Ingresos
+        </button>
+      </h2>
+      <div id="section-ingresos-content" class="section-content" x-show="secciones.ingresos" x-cloak
+           hx-on::response-error="this.querySelector('[data-load-error]').hidden = false"
+           hx-on::send-error="this.querySelector('[data-load-error]').hidden = false">
+        <div class="section-load-error" data-load-error hidden role="alert">
+          No se pudo cargar Ingresos. Revisa la conexión e inténtalo de nuevo.
+          <button class="button button-secondary" type="button" hx-get="{% url 'ingresos' %}?anio={{ anio }}&amp;mes={{ mes }}"
+                  hx-select="#income-panel" hx-target="#section-ingresos-content" hx-swap="innerHTML">Reintentar</button>
+        </div>
+      </div>
+    </section>
   </div>
-
-  <section class="summary-grid" aria-label="Resumen del mes">
-    <article class="card summary-card"><span>Ingresos</span><strong>{{ resumen.ingresos|cop }}</strong></article>
-    <article class="card summary-card"><span>Gastado</span><strong>{{ resumen.gastado|cop }}</strong></article>
-    <article class="card summary-card"><span>Saldo actual</span><strong>{{ resumen.saldo_actual|cop }}</strong></article>
-    <article class="card summary-card"><span>Pendiente</span><strong>{{ resumen.pendiente|cop }}</strong></article>
-  </section>
-
-  {% if sin_datos %}
-    <section class="card empty-state">
-      <p class="eyebrow">EMPIEZA POR AQUÍ</p>
-      <h2>Empieza registrando tus ingresos y tus costos</h2>
-      <p class="muted">Crea tu primer ítem y registra tu sueldo. Después podrás agregar tus gastos del mes.</p>
-      <div class="action-row">
-        <a class="button button-primary" href="{% url 'costos' %}?anio={{ anio }}&amp;mes={{ mes }}">Crea tu primer ítem</a>
-        <a class="button button-secondary" href="{% url 'ingresos' %}?anio={{ anio }}&amp;mes={{ mes }}">Registra tu sueldo</a>
-      </div>
-    </section>
-  {% else %}
-    <section class="card">
-      <h2>Continúa registrando</h2>
-      <p class="muted">Saldo proyectado al pagar lo pendiente: <strong>{{ resumen.saldo_proyectado|cop }}</strong></p>
-      <div class="action-row">
-        <a class="button button-primary" href="{% url 'costos' %}?anio={{ anio }}&amp;mes={{ mes }}">Ver costos y pagos</a>
-        <a class="button button-secondary" href="{% url 'ingresos' %}?anio={{ anio }}&amp;mes={{ mes }}">Agregar ingreso</a>
-        <a class="button button-secondary" href="{% url 'gastos' %}?anio={{ anio }}&amp;mes={{ mes }}">Agregar gasto</a>
-      </div>
-    </section>
-  {% endif %}
 {% endblock %}
