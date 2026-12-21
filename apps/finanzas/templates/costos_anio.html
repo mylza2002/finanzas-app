@@ -15,10 +15,14 @@
     <span class="button button-primary" aria-current="page">Año</span>
   </nav>
   <section class="card year-prepare-card">
-    <form method="post" action="{% url 'preparar_costos_anio' %}">
-      {% csrf_token %}<input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="mes" value="{{ mes_seleccionado }}">
-      <button class="button button-secondary" type="submit">Preparar año con los costos fijos del anterior</button>
-    </form>
+    {% if tiene_costos_fijos_previos %}
+      <form method="post" action="{% url 'preparar_costos_anio' %}">
+        {% csrf_token %}<input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="mes" value="{{ mes_seleccionado }}">
+        <button class="button button-secondary" type="submit">Preparar año con los costos fijos del anterior</button>
+      </form>
+    {% else %}
+      <p class="muted" role="status">No hay costos fijos en {{ anio|add:"-1" }} para preparar.</p>
+    {% endif %}
     {% if preparados != None %}<p class="muted" role="status">Se copiaron {{ preparados }} costos fijos nuevos del año anterior.</p>{% endif %}
   </section>
   <section class="card year-grid-card">

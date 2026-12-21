@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from ..models import CostoMensual
 from ..services.costos import fijar_costo, marcar_pago
-from ..services.periodos import crear_item
+from ..services.periodos import archivar, crear_item
 from ..views import costos_anio
 
 
@@ -47,6 +47,23 @@ class CostosAnioTests(TestCase):
         self.assertEqual(get_preparar.status_code, 405)
         self.assertFalse(CostoMensual.objects.filter(item=item, anio=2026).exists())
 
+    def test_preparar_no_copia_item_fijo_inactivo_en_el_mes_destino(self):
+        item = crear_item(self.usuario, "Internet", "fijo", 2025, 5)
+        fijar_costo(item, 2025, 5, 90_000)
+        archivar(item, 2025, 12)
+
+        response = self.client.get(reverse("costos_anio"), {"anio": 2026, "mes": 5})
+        self.assertContains(response, "Preparar año con los costos fijos del anterior")
+        self.client.post(reverse("preparar_costos_anio"), {"anio": 2026, "mes": 5})
+
+        self.assertFalse(CostoMensual.objects.filter(item=item, anio=2026).exists())
+
+    def test_oculta_preparar_si_el_anio_anterior_no_tiene_costos_fijos(self):
+        response = self.client.get(reverse("costos_anio"), {"anio": 2026, "mes": 5})
+
+        self.assertNotContains(response, "Preparar año con los costos fijos del anterior")
+        self.assertContains(response, "No hay costos fijos en 2025 para preparar.")
+
     def test_abrir_de_nuevo_es_idempotente_y_filtra_datos_de_otro_usuario(self):
         propio = crear_item(self.usuario, "Internet", "fijo", 2025, 3)
         fijar_costo(propio, 2025, 3, 80_000)
@@ -76,7 +93,7 @@ class CostosAnioTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn(reverse("login"), response.url)
 
-    def test_vista_anual_usa_maximo_cinco_consultas_sin_crecer_con_items(self):
+    def test_vista_anual_usa_maximo_siete_consultas_sin_crecer_con_items(self):
         request_factory = RequestFactory()
         for cantidad in (1, 25):
             for numero in range(cantidad):
@@ -84,7 +101,7 @@ class CostosAnioTests(TestCase):
             request = request_factory.get("/costos/anio/", {"anio": "2026", "mes": "1"})
             request.user = self.usuario
 
-            with self.assertNumQueries(6):
+            with self.assertNumQueries(7):
                 response = costos_anio(request)
 
             self.assertEqual(response.status_code, 200)

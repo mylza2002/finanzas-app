@@ -8,7 +8,7 @@ from django.utils import timezone
 from django.views.decorators.vary import vary_on_headers
 
 from .forms import CostoForm, GastoForm, IngresoForm, ItemForm, MovimientoEdicionForm, PagoForm
-from .models import Ingreso, Item, Movimiento
+from .models import CostoMensual, Ingreso, Item, Movimiento
 from .services.anios import preparar_anio
 from .services.calculos import datos_anuales, detalle_mes, resumen_mes
 from .services.costos import fijar_costo, marcar_pago
@@ -195,6 +195,11 @@ def costos_anio(request):
             "detalle": datos.lineas_por_mes[mes_seleccionado],
             "resumen_detalle": resumenes[mes_seleccionado - 1],
             "preparados": request.GET.get("preparados"),
+            "tiene_costos_fijos_previos": CostoMensual.objects.filter(
+                item__usuario=request.user,
+                item__tipo=Item.Tipo.FIJO,
+                anio=anio - 1,
+            ).exists(),
         },
     )
 
