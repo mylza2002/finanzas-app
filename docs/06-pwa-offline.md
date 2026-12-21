@@ -14,7 +14,7 @@ iOS: se instala con «Agregar a pantalla de inicio»; las notificaciones y el al
 
 ## Cola local (IndexedDB, librería `idb`)
 Almacén `cola` con clave `client_uuid`:
-`{ client_uuid, anio, mes, item_id|null, monto, descripcion, ocurrido_en, estado: pendiente|enviando|rechazado, motivo? }`
+`{ client_uuid, anio, mes, item_id|null, monto, descripcion, ocurrido_en, estado: pendiente|enviando|rechazado|anulado, motivo? }`
 - `client_uuid` = `crypto.randomUUID()` al guardar. `anio/mes` según la fecha local de la compra o el mes elegido.
 - La interfaz muestra los pendientes en el mes con etiqueta «pendiente de sincronizar»; se pueden editar o borrar mientras no se envíen.
 
@@ -28,9 +28,11 @@ Disparadores: evento `online`, apertura de la app, `visibilitychange`, y Backgro
 ```
 Respuesta `200` (por elemento):
 ```json
-{ "resultados": [ { "client_uuid": "…", "estado": "creado|duplicado|rechazado", "id": 987, "motivo": "El ítem no está activo en ese mes" } ] }
+{ "resultados": [ { "client_uuid": "…", "estado": "creado|duplicado|rechazado|anulado", "id": 987, "motivo": "El ítem no está activo en ese mes" } ] }
 ```
-Servidor: usa `registrar_movimiento` (idempotente). `duplicado` se trata como éxito. `rechazado` → el cliente marca «requiere revisión» y permite reasignar destino/mes. Sesión vencida (`401/403`): conservar la cola y pedir iniciar sesión; no descartar nada.
+Servidor: usa `registrar_movimiento` (idempotente). `duplicado` se trata como éxito. Si el `client_uuid` ya pertenece a un movimiento con `anulado_en` no nulo, responde `anulado` (no `rechazado`); el cliente elimina esa entrada de su cola sin pedir revisión ni recrear el movimiento. `rechazado` → el cliente marca «requiere revisión» y permite reasignar destino/mes. Sesión vencida (`401/403`): conservar la cola y pedir iniciar sesión; no descartar nada.
+
+El endpoint de sincronización se implementa en F5; este estado forma parte del contrato objetivo.
 
 ## Saldo mostrado offline
 Mostrar totales provisionales (último saldo conocido − pendientes locales) rotulados «provisional». El saldo oficial es el del servidor tras sincronizar.

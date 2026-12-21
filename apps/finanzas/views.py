@@ -8,12 +8,28 @@ from django.utils import timezone
 
 from .forms import CostoForm, GastoForm, IngresoForm, ItemForm, MovimientoEdicionForm, PagoForm
 from .models import Ingreso, Item, Movimiento
-from .services.calculos import detalle_mes, resumen_mes
+from .services.anios import preparar_anio
+from .services.calculos import datos_anuales, detalle_mes, resumen_mes
 from .services.costos import fijar_costo, marcar_pago
 from .services.errores import ReglaDeNegocio
 from .services.ingresos import registrar_ingreso
 from .services.movimientos import anular_movimiento, editar_movimiento, registrar_movimiento, restaurar_movimiento
 from .services.periodos import crear_item
+
+MESES = (
+    "Enero",
+    "Febrero",
+    "Marzo",
+    "Abril",
+    "Mayo",
+    "Junio",
+    "Julio",
+    "Agosto",
+    "Septiembre",
+    "Octubre",
+    "Noviembre",
+    "Diciembre",
+)
 
 
 def _periodo(request):
@@ -112,6 +128,85 @@ def costos(request):
         return _render_form(request, "costos.html", contexto, form, 422)
     contexto["item_form"] = ItemForm(initial={"anio": anio, "mes": mes})
     return render(request, "costos.html", contexto)
+
+
+@login_required
+def costos_anio(request):
+    hoy = timezone.localdate()
+    try:
+        anio = int(request.GET.get("anio", hoy.year))
+        if not 1900 <= anio <= 9999:
+            raise ValueError
+    except (TypeError, ValueError):
+        anio = hoy.year
+    try:
+        mes_seleccionado = int(request.GET.get("mes", hoy.month))
+        if not 1 <= mes_seleccionado <= 12:
+            raise ValueError
+    except (TypeError, ValueError):
+        mes_seleccionado = hoy.month
+
+    datos = datos_anuales(request.user, anio)
+    resumenes = datos.resumenes
+    lineas_por_mes = {mes: {linea.item.id: linea for linea in lineas} for mes, lineas in datos.lineas_por_mes.items()}
+    items = list({linea.item.id: linea.item for lines in datos.lineas_por_mes.values() for linea in lines}.values())
+    filas = []
+    for item in items:
+        celdas = [lineas_por_mes[mes].get(item.id) for mes in range(1, 13)]
+        if any(celdas):
+            filas.append({"item": item, "celdas": celdas, "total": sum(c.costo for c in celdas if c)})
+
+    etiquetas = (
+        ("Total de costos", "total"),
+        ("Pagado", "pagado"),
+        ("Pendiente por pagar", "pendiente"),
+        ("Adicionales", "adicionales"),
+        ("Total + adicionales", "total_adicionales"),
+        ("Ingresos disponibles", "ingresos"),
+        ("Saldo actual", "saldo_actual"),
+        ("Saldo si pagas lo pendiente", "saldo_proyectado"),
+    )
+    resumen_filas = []
+    for etiqueta, atributo in etiquetas:
+        celdas = []
+        for resumen in resumenes:
+            if atributo == "total_adicionales":
+                valor = resumen.total + resumen.adicionales
+            else:
+                valor = getattr(resumen, atributo)
+            celdas.append(valor)
+        resumen_filas.append({"etiqueta": etiqueta, "celdas": celdas, "total": sum(celdas)})
+
+    return render(
+        request,
+        "costos_anio.html",
+        {
+            "anio": anio,
+            "meses": range(1, 13),
+            "mes_seleccionado": mes_seleccionado,
+            "mes_nombre": MESES[mes_seleccionado - 1],
+            "filas": filas,
+            "resumen_filas": resumen_filas,
+            "detalle": datos.lineas_por_mes[mes_seleccionado],
+            "resumen_detalle": resumenes[mes_seleccionado - 1],
+            "preparados": request.GET.get("preparados"),
+        },
+    )
+
+
+@login_required
+def preparar_costos_anio_view(request):
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    try:
+        anio = int(request.POST["anio"])
+        mes = int(request.POST.get("mes", timezone.localdate().month))
+        if not 1900 <= anio <= 9999 or not 1 <= mes <= 12:
+            raise ValueError
+    except (KeyError, TypeError, ValueError):
+        anio, mes = timezone.localdate().year, timezone.localdate().month
+    creados = preparar_anio(request.user, anio)
+    return redirect(f"{reverse('costos_anio')}?{urlencode({'anio': anio, 'mes': mes, 'preparados': creados})}")
 
 
 @login_required

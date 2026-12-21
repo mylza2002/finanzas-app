@@ -5,12 +5,14 @@
 | **F1 Entorno** | Repo, entorno Docker, CI verde en PostgreSQL, Ruff, WhiteNoise, login/logout, plantilla base con tema claro/oscuro | `docker compose up` funciona; CI pasa; `/salud/` responde |
 | **F2 Datos iniciales** (ruta B seleccionada) | Inicio desde cero, sin Excel: estados vacíos guiados y creación desde la interfaz de ítems, costos fijos, ingresos y gastos (Adicional o ítem variable). La importación Excel queda opcional y fuera de esta fase. | HU-11 cumplida con una cuenta nueva: ve los estados vacíos, puede crear ítems, costos, ingresos y gastos, y cambiar mes/año sin importar nada |
 | **F3a Costos · Mes** | Lista de ítems, costos, pagos, Adicional, totales/saldos y detalle variable CRUD con Deshacer | HU-02, HU-05 (vista Mes); paridad con PDF/prototipo; aislamiento y pruebas de vistas/servicios |
-| **F3b Costos · Año** | Grilla de 12 meses, mes resaltado, pop-up de detalle y `preparar_anio` al abrir año | HU-08; costos fijos copiados sin marcas de pago; pruebas de vista/servicio |
+| **F3b Costos · Año** | `/costos/anio/`: grilla de 12 meses, mes resaltado, pop-up navegable y acción POST explícita `preparar_anio` | HU-08; GET sin escrituras; solo copia el año calendario anterior; máximo de consultas fijo; prueba PostgreSQL de EXCLUDE visible en CI |
 | **F3c Ítems** | Archivar/activar por períodos, lista de inactivos y cambio fijo ⇄ variable con Deshacer | HU-06, HU-07; historia conservada; pruebas de períodos y conversión |
 | **F3d Resumen e Ingresos** | Resumen completo, Por pagar, mayores costos, tabla anual, Ingresos por mes y registro rápido + Gasto | HU-01, HU-03; paridad visual; pruebas de vistas |
 | **F4 PWA** | Manifest, service worker, instalable, página sin conexión | HU-10; Lighthouse PWA ≥ 90; probado en iPhone y Android |
 | **F5 Offline** | Cola IndexedDB, `/api/v1/movimientos/sync/`, estados «pendiente / requiere revisión» | HU-04; pruebas Playwright offline; sin duplicados al reintentar |
 | **F6 Producción** | Despliegue, HTTPS, copias y restauración probada, Sentry, límite de login, exportación CSV/Excel | Lista de seguridad completa; restauración demostrada |
+
+Antes de F6 se debe decidir y documentar la retención de movimientos anulados. Hoy se conservan sin purga automática; definir plazo, proceso de depuración y efecto sobre idempotencia/`client_uuid` antes de automatizar una eliminación.
 
 Dependencias: F1 → F2 → F3a → F3b → F3c → F3d → F4 → F5 → F6 (F4 puede empezar en paralelo al final de F3).
 

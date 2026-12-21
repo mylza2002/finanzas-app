@@ -32,7 +32,7 @@ docs/  referencia/
 ## Escalabilidad
 - App **sin estado** (sesiones en BD o Redis): se escala horizontalmente agregando procesos.
 - Índices ya definidos: `movimiento(usuario,anio,mes)`, `movimiento(item,anio,mes)`, `costomensual(anio,mes)`, `ingreso(usuario,anio,mes)`.
-- `detalle_mes` hace ~3 consultas; `resumen_anual` ~60. Si una pantalla lo necesita, reemplazar por agregaciones `GROUP BY (mes)` en una sola consulta (mantener las mismas pruebas).
+- `detalle_mes` hace ~3 consultas; `datos_anuales` agrupa costos, movimientos e ingresos en un máximo de 5 consultas, constante respecto a la cantidad de ítems.
 - Pool de conexiones (`CONN_MAX_AGE`; PgBouncer si hay muchas réplicas). Paginar listas largas. Caché de fragmentos solo si se mide necesidad.
 - Camino de crecimiento: multiusuario por hogar (`Hogar` + membresías), cola de tareas (Celery/RQ) para importaciones y reportes.
 
@@ -64,6 +64,6 @@ Sesiones + CSRF; contraseñas con validadores de Django; limitación de intentos
 
 - **Motivo:** conservar trazabilidad y permitir Deshacer durante cinco segundos. Un borrado físico perdería el registro y liberaría `client_uuid`, haciendo posible duplicar silenciosamente un gasto sincronizado.
 - **Campo:** `Movimiento.anulado_en` (`DateTimeField`, nullable). La anulación escribe la hora UTC; restaurar dentro de cinco segundos lo vuelve a NULL. El vencimiento de Deshacer solo cierra la acción en la interfaz/servicio: no borra el registro.
-- **Consumo:** `detalle_mes` y la suma de Adicional en `resumen_mes` filtran `anulado_en IS NULL`; `resumen_anual` usa `resumen_mes`. `por_pagar` usa `detalle_mes`. `cambiar_tipo` ignora anulados al crear movimientos de fijo a variable y al sumar variable a fijo. `preparar_anio` copia exclusivamente filas `CostoMensual` de ítems fijos, no consulta ni copia movimientos. El registro por `client_uuid` encuentra también filas anuladas y rechaza reutilizar ese UUID, en vez de devolver el gasto eliminado como si siguiera activo.
+- **Consumo:** `detalle_mes` y la suma de Adicional en `resumen_mes` filtran `anulado_en IS NULL`; `resumen_anual` usa `datos_anuales`, que agrupa solo movimientos activos. `por_pagar` usa `detalle_mes`. `cambiar_tipo` ignora anulados al crear movimientos de fijo a variable y al sumar variable a fijo. `preparar_anio` copia exclusivamente filas `CostoMensual` de ítems fijos, no consulta ni copia movimientos. El registro por `client_uuid` encuentra también filas anuladas y rechaza reutilizar ese UUID, en vez de devolver el gasto eliminado como si siguiera activo.
 - **Recuperación/retención:** tras cinco segundos no se puede Deshacer desde la aplicación. Un administrador puede encontrar el registro filtrando anulados y restaurarlo editando `anulado_en` a vacío/NULL. No hay tarea ni política de purga; se conserva hasta una eliminación administrativa explícita.
 - **Migración:** `0003_movimiento_anulado_en` solo añade una columna nullable sin valor por defecto; las filas existentes quedan con NULL y conservan su estado activo. Es reversible al eliminar esa columna.

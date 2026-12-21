@@ -88,6 +88,31 @@ button, input { font: inherit; }
 .totals-grid div { display: flex; justify-content: space-between; gap: .8rem; padding: .55rem 0; border-bottom: 1px solid var(--border); }
 .totals-grid dt { color: var(--muted); }
 .totals-grid dd { margin: 0; font-weight: 650; }
+.year-view-switch { display: flex; gap: .5rem; margin: 0 0 1rem; }
+.year-prepare-card { margin-bottom: 1rem; padding: .8rem 1rem; }
+.year-prepare-card form { margin: 0; }
+.year-prepare-card p { margin: .4rem 0 0; }
+.year-grid-card { padding: 1rem; }
+.year-grid-card h2 { margin-top: 0; }
+.year-grid { min-width: 72rem; width: 100%; border-collapse: collapse; font-size: .86rem; }
+.year-grid th, .year-grid td { padding: .55rem .4rem; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.year-grid th:first-child, .year-grid td:first-child { position: sticky; left: 0; z-index: 1; min-width: 10rem; background: var(--surface); text-align: left; }
+.year-grid th:nth-child(2), .year-grid td:nth-child(2) { font-weight: 650; }
+.year-grid thead th { position: sticky; top: 0; z-index: 2; background: var(--surface); }
+.year-grid thead th:first-child { z-index: 3; }
+.year-grid a { color: inherit; text-decoration: none; }
+.year-grid thead a, .year-cell { display: inline-block; padding: .2rem .3rem; border-radius: .3rem; }
+.year-grid a:hover, .year-grid a:focus-visible { color: var(--accent); text-decoration: underline; }
+.year-grid .month-selected { background: color-mix(in srgb, var(--accent) 11%, var(--surface)); }
+.year-grid tfoot th, .year-grid tfoot td { border-top: 1px solid var(--border); }
+.year-grid .year-total-row th, .year-grid .year-total-row td { font-weight: 700; border-top: 2px solid var(--border); }
+.year-grid-legend { margin-bottom: 0; }
+.month-dialog { width: min(46rem, calc(100% - 2rem)); max-height: min(85vh, 48rem); padding: 0; border: 1px solid var(--border); border-radius: .8rem; background: var(--surface); color: var(--text); box-shadow: 0 1.5rem 5rem #0005; }
+.month-dialog::backdrop { background: #0008; }
+.month-dialog-panel { padding: 1.2rem; }
+.month-dialog-heading, .month-dialog-heading nav { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.month-dialog-heading h2 { margin: 0; }
+.month-dialog footer { margin-top: 1rem; }
 .undo-notice { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin-bottom: 1rem; padding: .8rem 1rem; border: 1px solid var(--border); border-radius: .6rem; background: var(--surface); }
 .undo-notice form { margin: 0; }
 .create-item-card { margin-top: 1rem; }
@@ -116,4 +141,6 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
   .movement-detail { min-width: 16rem; }
   .totals-grid { grid-template-columns: 1fr; }
   .undo-notice { align-items: flex-start; flex-direction: column; }
+  .month-dialog { align-self: end; width: 100%; max-width: none; max-height: 85vh; margin: auto 0 0; border-radius: .9rem .9rem 0 0; }
+  .month-dialog-panel { padding: 1rem; }
 }

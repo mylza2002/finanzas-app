@@ -1,51 +1,49 @@
-# Pantallas, rutas y fragmentos
+# Pantalla única, rutas y fragmentos
 
-Referencia visual: PDF págs. 3–10. Comportamiento de referencia ejecutable: `referencia/prototipo_finanzas.html`.
+La referencia de producto es el PDF de `referencia/Finanzas_prototipo_y_notas_de_desarrollo.pdf`, págs. 3–10, junto con `referencia/prototipo_finanzas.html`. Cuando este documento anterior describa una pantalla por ruta, prevalece la referencia. El objetivo de F3-paridad es una sola página con tres secciones plegables: **Resumen**, **Costos y pagos** (conmutador Mes | Año) e **Ingresos**. Solo Resumen abre inicialmente.
 
-## Estado global de la interfaz
-En F2, `anio` y `mes` viajan en la URL (`?anio=2026&mes=11`) y cada pantalla mensual ofrece selectores HTML que recargan esa ruta. Los valores por defecto son el año y mes actuales (zona America/Bogota). El selector global con HTMX (`hx-get` + `hx-push-url`) y recordar período en sesión son parte de F3. Elegir un año sin datos y llamar a `preparar_anio` queda en F3b.
+## Estructura y navegación objetivo
 
-## Pantallas: rutas implementadas y propuestas
-| Pantalla | Ruta GET | Estado / fase |
+- Cabecera fija con selectores globales de Año y Mes por nombre. Años disponibles: los que tienen datos, el actual y el siguiente; en un año nuevo, un botón POST explícito prepara costos fijos del año calendario anterior. Cambiar Mes abre ese mes y cierra los demás acordeones de Ingresos. Los selectores actualizan contenido sin botón, URL y valores locales.
+- Barra con tres botones: Resumen, Costos y pagos e Ingresos. Cada botón abre su sección si está plegada y desplaza la página hasta ella. Las secciones usan ▸/▾ y su estado de apertura vive en memoria; al iniciar solo Resumen está abierta.
+- La URL conserva `anio` y `mes` (`/?anio=2026&mes=11`) y permite enlaces profundos a la sección y vista elegidas. El botón flotante **+ Gasto** abre el modal descrito en el PDF, p. 10; Gastos no es una sección independiente.
+- La cabecera permanece arriba al desplazar, respetando la zona segura en móvil. Se conservan los temas claro y oscuro, el foco visible y los controles accesibles.
+
+## Rutas
+
+Los paths existentes no se renombrarán. Mientras F3-paridad está pendiente, varias rutas todavía muestran páginas separadas; el destino después de F3-paridad es que abran la página compartida en el estado correspondiente.
+
+| Ruta estable | Estado actual | Destino después de F3-paridad |
 |---|---|---|
-| Resumen | `/` y alias `/resumen/` | Implementada en F2: tarjetas básicas y estado vacío. Por pagar, mayores costos y tabla anual: F3d |
-| Costos y pagos · Mes | `/costos/` | F3a: lista de ítems, costo, marca de pago, fila Adicional, totales/saldos y detalle variable con alta/edición/borrado y Deshacer |
-| Costos y pagos · Año | `/costos/anio/` | Propuesta para F3b; todavía no implementada |
-| Ingresos | `/ingresos/` | Implementada en F2 con alta. Acordeón y navegación por meses: F3d |
-| Gastos | GET `/gastos/`; POST `/movimientos/` | Implementada en F2: lista y alta de gasto; F3a agrega edición y borrado/Deshacer al detalle de Costos |
-| Alta de ítem | POST `/items/` | Implementada en F2; el formulario se presenta en `/costos/` |
-| Registro rápido | modal (fragmento) | Propuesto para F3d; hasta entonces «+ Gasto» abre `/gastos/` |
-Las secciones plegables con Alpine y la navegación HTMX descrita más adelante son propuestas para sus entregas F3; aún no están implementadas.
+| `/` y `/resumen/` | Resumen separado | Página compartida, Resumen abierto |
+| `/costos/?anio={año}&mes={mes}` | Costos Mes separado | Página compartida, Costos abierto en Mes |
+| `/costos/anio/?anio={año}&mes={mes}` | Costos Año separado | Página compartida, Costos abierto en Año y mes indicado |
+| `/costos/anio/preparar/` (POST) | Pendiente en F3b | Copia explícitamente costos fijos del año inmediatamente anterior; GET no escribe |
+| `/ingresos/?anio={año}&mes={mes}` | Ingresos separado | Página compartida, Ingresos abierto |
+| `/gastos/?anio={año}&mes={mes}` | Lista/formulario separado | Página compartida con modal + Gasto abierto |
+| `/movimientos/` (POST) | Registra movimiento | Se conserva como destino del modal |
 
-## Acciones y rutas
-Las rutas implementadas aceptan POST con CSRF y redirigen a su pantalla mensual. Las interacciones HTMX que refrescan fragmentos se implementarán en F3.
+Las operaciones POST de costos, pagos, movimientos e ingresos mantienen sus endpoints y validación CSRF actuales. HTMX puede actualizar fragmentos del shell; no debe crear rutas de pantalla incompatibles con los paths anteriores. La URL debe reflejar Año y Mes seleccionados.
 
-| Acción | Endpoint | Estado / servicio |
-|---|---|---|---|
-| Fijar costo | POST `/costos/{item}/{anio}/{mes}/costo/` | Implementada: `costos.fijar_costo` |
-| Marcar/desmarcar pago | POST `/costos/{item}/{anio}/{mes}/pago/` | F3a: `costos.marcar_pago` |
-| Agregar movimiento | POST `/movimientos/` | Implementada: `movimientos.registrar_movimiento` |
-| Editar movimiento | POST `/movimientos/{id}/` con `accion=editar` | F3a: `movimientos.editar_movimiento` |
-| Borrar / deshacer movimiento | POST `/movimientos/{id}/` (`accion=eliminar`) y `/movimientos/{id}/deshacer/` | F3a: borrado lógico y `movimientos.restaurar_movimiento` por 5 s |
-| Crear ítem | POST `/items/` | Implementada: `periodos.crear_item` |
-| Archivar / activar | POST `/items/{id}/archivar/`, `/activar/` | F3c: `periodos.archivar` / `activar` |
-| Cambiar tipo | POST `/items/{id}/tipo/` | F3c: `conversion.cambiar_tipo` |
-| Crear ingreso | POST `/ingresos/` | Implementada: `ingresos.registrar_ingreso` |
-| Editar / borrar ingreso | `/ingresos/{id}/` | F3d; pendiente de implementar |
+## Contenido visual y comportamiento
 
-## Comportamientos a respetar
-- Edición en línea: guardar al salir del campo (`hx-trigger="change"`), sin botón.
-- Errores de `ReglaDeNegocio` → HTTP 422 con mensaje mostrado en un aviso; nunca pantalla de error.
-- **Deshacer** (5 s): para borrar, archivar y cambiar tipo. Implementarlo con borrado lógico o transacción compensatoria; no con instantáneas del estado completo (en el prototipo eran del navegador).
-- Tabla anual: desplazarse al mes seleccionado al abrir; ítems fuera de período muestran «—».
-- Pop-up de detalle (vista Año): modal con ‹ › entre meses, ✕ y clic fuera para cerrar; en móvil sube desde abajo.
-- Accesibilidad: botones de icono (⊖ ⇄ ✕ ‹ ›) con `aria-label`; foco visible; contraste en modo oscuro.
+- **Resumen:** encabezado con nombre del mes; tarjetas Ingresos, Gastado (pagado + adicionales), Saldo actual y Pendiente por pagar; Saldo actual verde si es ≥ 0 y rojo si es negativo. Sin pendientes muestra «Todo pagado ✓». Incluye mayores costos y tabla anual. «Continúa registrando» aparece solo cuando aún no hay datos.
+- **Costos y pagos · Mes:** conmutador Mes | Año, ítems activos, costos, estado de pago, Adicional y totales/saldos. Detalle variable en línea: alta y edición guardan al salir del campo; Enter confirma alta; valor vacío lleva el foco al campo. Borrar muestra aviso con Deshacer. La apertura del detalle por ítem persiste al cambiar de mes mientras la página siga abierta. Incluye lista plegable de inactivos y acciones de ítems (F3c).
+- **Costos y pagos · Año:** grilla de 12 meses; columna seleccionada resaltada en encabezado, ítems y totales; al abrir o cambiar mes/vista se desplaza hasta ella. Ítems fuera de período muestran «—». Costos fijos editables y pago por mes. Celdas variables y Adicional abren pop-up con título Ítem · Mes, ‹/› (circular), ✕ y cierre al tocar fuera; en móvil aparece desde abajo. El pop-up muestra total y registros editables con línea de alta. Un botón POST explícito ejecuta `preparar_anio`; GET nunca copia. Solo usa costos del año calendario inmediatamente anterior, sin encadenar desde años anteriores.
+- **Ítems · Costos:** archivar cierra el período al final del mes elegido sin borrar historia. Activar desde mes adelanta un período futuro o abre uno nuevo. Fijo ⇄ variable conserva registros, usa «Valor fijo anterior» al convertir y permite Deshacer. La lista de inactivos distingue archivados y aún no creados; no permite duplicar nombres.
+- **Ingresos:** disponible anual y subtotales por categoría; acordeones por mes, con solo el mes elegido abierto al cambiar de mes. Sueldo, Adicional y Descuento tienen registros editables, borrado y alta rápida; Descuento se registra en positivo y se resta.
+- **+ Gasto:** botón flotante fijo abajo a la derecha en escritorio y móvil. Abre un modal con Valor obligatorio, Destino (ítems variables activos del mes o Adicional), Descripción opcional y Mes (por defecto el mes actual real). Guarda en el año seleccionado, avisa el importe y período; Cancelar o tocar fuera cierra.
+- Errores de negocio muestran aviso en la misma página. Las acciones de pago, archivado, tipo y borrado conservan sus reglas de Deshacer definidas por servicio.
 
-## Estados vacíos (usuario nuevo, sin importar nada)
-| Pantalla | Qué ve | Acción principal |
-|---|---|---|
-| Resumen | Tarjetas en $0 y un aviso «Empieza registrando tus ingresos y tus costos» con dos botones | Ir a Ingresos · Ir a Costos y pagos |
-| Costos y pagos | «Aún no tienes ítems» | Formulario de alta de ítem (nombre, fijo/variable) |
-| Ingresos | Mes actual abierto con las tres categorías vacías | Línea «+ descripción / valor» de Sueldo |
-| Año nuevo sin datos | La grilla muestra los ítems existentes con costo $0; si hay un año anterior, ofrecer copiar los costos fijos (`preparar_anio`) | F3b; aún no implementado |
-Mientras no haya ítems, «+ Gasto» solo ofrece el destino «Adicional».
+## Estados vacíos
+
+| Sección | Estado vacío y acción |
+|---|---|
+| Resumen | Tarjetas en $0, aviso «Empieza registrando tus ingresos y tus costos» y acciones a Costos e Ingresos. La tarjeta «Continúa registrando» solo se muestra aquí. |
+| Costos y pagos | «Aún no tienes ítems» y formulario inline para crear un ítem fijo o variable. En Año nuevo muestra ítems con $0 y ofrece copiar costos fijos del año calendario anterior con `preparar_anio` mediante POST explícito. |
+| Ingresos | Mes abierto con Sueldo, Adicional y Descuento vacíos y su línea de alta. |
+| + Gasto | Si no hay ítems variables activos, Destino ofrece Adicional. |
+
+## Estado por entrega
+
+F3a implementó el contenido y operaciones de Costos Mes en una pantalla independiente. F3b implementó Costos Año y su pop-up en otra pantalla. **La navegación como página única, los controles globales, los acordeones de sección, el modal flotante de gasto y la paridad visual quedan pendientes de F3-paridad**, que debe integrar esas entregas sin cambiar las rutas públicas.

@@ -76,6 +76,13 @@ class AniosTests(Base):
         self.assertEqual(CostoMensual.objects.get(item=fijo, anio=2027, mes=5).monto, 900_000)
         self.assertFalse(Movimiento.objects.filter(anio=2027).exists())
 
+    def test_preparar_anio_solo_usa_el_anio_calendario_anterior(self):
+        fijo = self.item("Arriendo", anio=2024, mes=5)
+        fijar_costo(fijo, 2024, 5, 900_000)
+
+        self.assertEqual(preparar_anio(self.u, 2026), 0)
+        self.assertFalse(CostoMensual.objects.filter(item=fijo, anio=2026).exists())
+
 
 class MovimientosTests(Base):
     def test_idempotente_por_client_uuid(self):

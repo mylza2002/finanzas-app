@@ -74,6 +74,21 @@ class EdicionMovimientosTests(Base):
         with self.assertRaises(ReglaDeNegocio):
             restaurar_movimiento(otro, movimiento.id)
 
+    def test_editar_o_restaurar_ajenos_o_anulados_no_esta_autorizado(self):
+        otro = type(self.u).objects.create_user("otra", password="pw")
+        ajeno, _ = registrar_movimiento(otro, anio=2026, mes=3, monto=100)
+        propio, _ = registrar_movimiento(self.u, anio=2026, mes=3, monto=200)
+        anular_movimiento(self.u, propio.id)
+
+        with self.assertRaises(ReglaDeNegocio):
+            editar_movimiento(self.u, ajeno.id, monto=150)
+        with self.assertRaises(ReglaDeNegocio):
+            restaurar_movimiento(self.u, ajeno.id)
+        with self.assertRaises(ReglaDeNegocio):
+            editar_movimiento(self.u, propio.id, monto=250)
+        with self.assertRaises(ReglaDeNegocio):
+            restaurar_movimiento(otro, propio.id)
+
     def test_no_permite_anular_dos_veces_ni_restaurar_un_gasto_activo(self):
         movimiento, _ = registrar_movimiento(self.u, anio=2026, mes=3, monto=100)
         anular_movimiento(self.u, movimiento.id)
