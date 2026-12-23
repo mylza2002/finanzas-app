@@ -33,7 +33,6 @@
                     {% include "partials/movimientos_detalle.html" with movimientos=movimientos_por_item|get_item:linea.item.id item_id=linea.item.id %}
                   </details>
                 {% else %}{{ linea.item.nombre }}{% endif %}
-                <small class="muted">{{ linea.item.get_tipo_display }}</small>
               </th>
               <td>
                 {% if linea.item.tipo == "fijo" %}

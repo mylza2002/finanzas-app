@@ -6,6 +6,7 @@
     if (dialog.dataset.urlPopup !== "true") return;
     const url = new URL(window.location.href);
     url.searchParams.delete("popup");
+    url.searchParams.delete("item");
     window.history.replaceState(window.history.state, "", url);
     dialog.dataset.urlPopup = "false";
   }

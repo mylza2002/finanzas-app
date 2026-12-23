@@ -1,29 +1,29 @@
 # Pantalla única, rutas y fragmentos
 
-La referencia de producto es el PDF de `referencia/Finanzas_prototipo_y_notas_de_desarrollo.pdf`, págs. 3–10, junto con `referencia/prototipo_finanzas.html`. Cuando este documento anterior describa una pantalla por ruta, prevalece la referencia. El objetivo de F3-paridad es una sola página con tres secciones plegables: **Resumen**, **Costos y pagos** (conmutador Mes | Año) e **Ingresos**. Solo Resumen abre inicialmente.
+La estructura y los estilos se comparan con `referencia/prototipo_finanzas.html`; el PDF de `referencia/Finanzas_prototipo_y_notas_de_desarrollo.pdf` aporta las anotaciones de comportamiento de las págs. 3 a 10. Si difieren visualmente, prevalece el prototipo DEMO; el comportamiento sigue `docs/04-reglas-negocio.md` y este documento.
 
 ## Estructura y navegación objetivo
 
-- Cabecera fija con selectores globales de Año y Mes por nombre. Años disponibles: los que tienen datos, el actual y el siguiente; en un año nuevo, un botón POST explícito prepara costos fijos del año calendario anterior. Cambiar Mes abre ese mes y cierra los demás acordeones de Ingresos. Los selectores actualizan contenido sin botón, URL y valores locales.
+- Cabecera no queda fija al desplazar y contiene los selectores globales de Año y Mes por nombre. Años disponibles: los que tienen datos, el actual y el siguiente; en un año nuevo, un botón POST explícito prepara costos fijos del año calendario anterior. Cambiar Mes abre ese mes y cierra los demás acordeones de Ingresos. Los selectores actualizan contenido sin botón, URL y valores locales.
 - Barra con tres botones: Resumen, Costos y pagos e Ingresos. Cada botón abre su sección si está plegada y desplaza la página hasta ella. Las secciones usan ▸/▾ y su estado de apertura vive en memoria; al iniciar solo Resumen está abierta.
 - La URL conserva `anio` y `mes` (`/?anio=2026&mes=11`) y permite enlaces profundos a la sección y vista elegidas. El botón flotante **+ Gasto** abre el modal descrito en el PDF, p. 10; Gastos no es una sección independiente.
-- La cabecera permanece arriba al desplazar, respetando la zona segura en móvil. Se conservan los temas claro y oscuro, el foco visible y los controles accesibles.
+- Solo la barra de secciones permanece fija al desplazar; la cabecera no crea una segunda capa fija. El contenido respeta la zona segura en móvil. Se conservan los temas claro y oscuro, el foco visible y los controles accesibles.
 
 ## Rutas
 
-Los paths existentes no se renombrarán. Mientras F3-paridad está pendiente, varias rutas todavía muestran páginas separadas; el destino después de F3-paridad es que abran la página compartida en el estado correspondiente.
+Los paths existentes no se renombrarán. `/` sirve la página única. Las rutas profundas de Costos e Ingresos siguen estables como enlaces y endpoints de fragmentos HTMX; con `HX-Request` sirven solo el panel y en navegación normal conservan el documento completo.
 
-| Ruta estable | Estado actual | Destino después de F3-paridad |
-|---|---|---|
-| `/` y `/resumen/` | Resumen separado | Página compartida, Resumen abierto |
-| `/costos/?anio={año}&mes={mes}` | Costos Mes separado | Página compartida, Costos abierto en Mes |
-| `/costos/anio/?anio={año}&mes={mes}` | Costos Año separado | Página compartida, Costos abierto en Año y mes indicado |
-| `/costos/anio/preparar/` (POST) | Pendiente en F3b | Copia explícitamente costos fijos del año inmediatamente anterior; GET no escribe |
-| `/ingresos/?anio={año}&mes={mes}` | Ingresos separado | Página compartida, Ingresos abierto |
-| `/gastos/?anio={año}&mes={mes}` | Lista/formulario separado | Página compartida con modal + Gasto abierto |
-| `/movimientos/` (POST) | Registra movimiento | Se conserva como destino del modal |
+| Ruta estable | Comportamiento actual |
+|---|---|
+| `/` y `/resumen/` | Página única, Resumen abierto al iniciar. |
+| `/costos/?anio={año}&mes={mes}` | Panel Mes; fragmento al usar `HX-Request`, documento completo en navegación normal. |
+| `/costos/anio/?anio={año}&mes={mes}` | Panel Año; fragmento al usar `HX-Request`, documento completo en navegación normal. |
+| `/costos/anio/preparar/` (POST) | Copia explícitamente costos fijos elegibles del año anterior; GET no escribe. |
+| `/ingresos/?anio={año}&mes={mes}` | Doce acordeones mensuales; el mes global seleccionado abre. Responde fragmento HTMX o documento completo. |
+| `/gastos/?anio={año}&mes={mes}` | Ruta profunda conservada; la operación principal es el modal `+ Gasto` en `/`. |
+| `/movimientos/` (POST) | Registra un gasto desde el modal o la fila de un ítem variable. |
 
-Las operaciones POST de costos, pagos, movimientos e ingresos mantienen sus endpoints y validación CSRF actuales. HTMX puede actualizar fragmentos del shell; no debe crear rutas de pantalla incompatibles con los paths anteriores. La URL debe reflejar Año y Mes seleccionados.
+Las operaciones POST de costos, pagos, movimientos e ingresos mantienen sus endpoints y validación CSRF actuales. HTMX actualiza fragmentos del shell. La URL refleja Año y Mes seleccionados; la vista completa y el fragmento comparten URL y llevan `Vary: HX-Request`.
 
 ## Contenido visual y comportamiento
 
@@ -46,4 +46,4 @@ Las operaciones POST de costos, pagos, movimientos e ingresos mantienen sus endp
 
 ## Estado por entrega
 
-F3a implementó el contenido y operaciones de Costos Mes en una pantalla independiente. F3b implementó Costos Año y su pop-up en otra pantalla. **La navegación como página única, los controles globales, los acordeones de sección, el modal flotante de gasto y la paridad visual quedan pendientes de F3-paridad**, que debe integrar esas entregas sin cambiar las rutas públicas.
+Costos y pagos, Resumen e Ingresos se muestran dentro de la página única con carga HTMX diferida. El bloque `Sin mes asignado` que aparece en el prototipo DEMO es un residuo de la importación del Excel. La aplicación no admite movimientos sin un mes válido, por eso `cargar_demo` omite esa fila; en una importación, los datos de origen sin mes válido van al informe de pendientes de `docs/07-migracion-excel.md`. Es una diferencia intencional y no cambia las cifras de noviembre de 2026.

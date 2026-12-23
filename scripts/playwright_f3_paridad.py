@@ -15,9 +15,13 @@ def login(page: Page, base_url: str, password: str) -> None:
 
 
 def open_sections(page: Page) -> None:
-    page.locator("#section-costos .section-toggle").click()
+    costos_toggle = page.locator("#section-costos .section-toggle")
+    if costos_toggle.get_attribute("aria-expanded") != "true":
+        costos_toggle.click()
     expect(page.locator("#cost-month-panel")).to_be_visible()
-    page.locator("#section-ingresos .section-toggle").click()
+    ingresos_toggle = page.locator("#section-ingresos .section-toggle")
+    if ingresos_toggle.get_attribute("aria-expanded") != "true":
+        ingresos_toggle.click()
     expect(page.locator("#income-panel")).to_be_visible()
     for section in ("resumen", "costos", "ingresos"):
         expect(page.locator(f"#section-{section} .section-toggle")).to_have_attribute("aria-expanded", "true")

@@ -1,6 +1,6 @@
 # Finanzas
 
-App web (PWA) para llevar ingresos, costos, pagos y gastos por mes y año. **Estado:** F2 ruta B completada; F3a (Costos y pagos · Mes) en desarrollo sobre `f3a-costos-mes`. PWA, sincronización offline y despliegue siguen pendientes. La importación del Excel es opcional.
+App web instalable (PWA) para llevar ingresos, costos, pagos y gastos por mes y año. **Estado:** F2 ruta B, F3a y F3b completadas; F3-paridad/PR-B en desarrollo. La importación del Excel es opcional.
 
 ## Empezar
 ```powershell
@@ -22,9 +22,18 @@ docker compose up --build
 
 En otra terminal, crea la primera cuenta con `docker compose exec web python manage.py createsuperuser`. Abre <http://localhost:8000/accounts/login/>. `/salud/` responde `{"estado":"ok"}`. Para detener los servicios, usa `Ctrl+C`; `docker compose down` conserva los datos y `docker compose down -v` elimina el volumen local de PostgreSQL.
 
-Los estáticos se sirven con WhiteNoise. El login y el logout usan las vistas de autenticación de Django; cerrar sesión requiere POST y protección CSRF. El tema automático sigue la preferencia del sistema y permite elegir claro u oscuro. Después de ingresar puedes navegar por Resumen, Costos, Ingresos y Gastos; los datos creados quedan asociados a tu cuenta. Todos los valores se guardan como pesos enteros (COP).
+Los estáticos se sirven con WhiteNoise. El login y el logout usan las vistas de autenticación de Django; cerrar sesión requiere POST y protección CSRF. El tema automático sigue la preferencia del sistema y permite elegir claro u oscuro. Después de ingresar, la ruta `/` muestra Resumen, Costos y pagos e Ingresos en una sola página; los selectores globales Año y Mes actualizan el periodo. Las secciones Costos, Costos Año e Ingresos también mantienen sus rutas profundas como fragmentos HTMX. Los datos creados quedan asociados a tu cuenta. Todos los valores se guardan como pesos enteros (COP).
 
-El prototipo HTML de referencia está incluido con datos iniciales vacíos. El PDF de pantallas se mantiene como material local y no se versiona porque contiene ejemplos derivados del libro financiero.
+`referencia/prototipo_finanzas.html` contiene el prototipo DEMO con datos sintéticos. En desarrollo, `cargar_demo` reproduce su SEED para capturas; omite intencionalmente la fila "Sin mes asignado", que es un residuo de importación y se trata en el informe de pendientes de `docs/07-migracion-excel.md`.
+
+```powershell
+$env:DEBUG = "1"
+python manage.py cargar_demo --anio 2026
+```
+
+El comando solo funciona con `DEBUG=1`, solo reconstruye el usuario `demo` y no se usa en migraciones ni en producción. En noviembre de 2026 reproduce los importes de control documentados en `apps/finanzas/tests/test_demo.py`.
+
+El PDF de pantallas se versiona en `referencia/` y contiene ejemplos sintéticos. Las capturas de comparación Playwright se guardan en `docs/evidence/f3-paridad-demo/` y usan exclusivamente el usuario demo.
 
 ## Importar el Excel (opcional)
 Si empiezas desde cero no lo necesitas: la app funciona con la base vacía.

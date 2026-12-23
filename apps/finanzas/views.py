@@ -106,12 +106,33 @@ def _costos_context(request, anio, mes):
 @vary_on_headers("HX-Request")
 def inicio(request):
     anio, mes = _periodo(request)
-    resumen = resumen_mes(request.user, anio, mes)
+    datos = datos_anuales(request.user, anio)
+    resumen = datos.resumenes[mes - 1]
+    lineas = datos.lineas_por_mes[mes]
+    mayores_costos = sorted(lineas, key=lambda linea: linea.costo, reverse=True)[:6]
+    maximo_costo = max((linea.costo for linea in mayores_costos), default=0)
+    mayores_costos = [
+        {"nombre": linea.item.nombre, "costo": linea.costo, "ancho": linea.costo * 100 // maximo_costo}
+        for linea in mayores_costos
+        if linea.costo > 0
+    ]
     contexto = {
         "anio": anio,
         "mes": mes,
         "mes_nombre": MESES[mes - 1],
         "resumen": resumen,
+        "por_pagar": [linea for linea in lineas if linea.costo > 0 and not linea.pagado],
+        "mayores_costos": mayores_costos,
+        "resumenes_anuales": [
+            {"nombre": MESES[item.mes - 1], "resumen": item} for item in datos.resumenes
+        ],
+        "totales_anuales": {
+            "ingresos": sum(item.ingresos for item in datos.resumenes),
+            "total": sum(item.total for item in datos.resumenes),
+            "adicionales": sum(item.adicionales for item in datos.resumenes),
+            "saldo_actual": sum(item.saldo_actual for item in datos.resumenes),
+            "pendiente": sum(item.pendiente for item in datos.resumenes),
+        },
         "gasto_form": GastoForm(usuario=request.user, initial={"anio": anio, "mes": mes}),
         "sin_datos": not Item.objects.filter(usuario=request.user).exists()
         and not Ingreso.objects.filter(usuario=request.user).exists()
@@ -212,6 +233,40 @@ def costos_anio(request):
             celdas.append(valor)
         resumen_filas.append({"etiqueta": etiqueta, "celdas": celdas, "total": sum(celdas)})
 
+    item_popup = request.GET.get("item", "")
+    linea_popup = None
+    movimientos_popup = []
+    if request.GET.get("popup"):
+        if item_popup == "adicional":
+            movimientos_popup = list(
+                Movimiento.objects.filter(
+                    usuario=request.user,
+                    anio=anio,
+                    mes=mes_seleccionado,
+                    item__isnull=True,
+                    anulado_en__isnull=True,
+                ).order_by("id")
+            )
+        else:
+            try:
+                item_popup_id = int(item_popup)
+            except (TypeError, ValueError):
+                item_popup_id = None
+            linea_popup = next(
+                (linea for linea in datos.lineas_por_mes[mes_seleccionado] if linea.item.id == item_popup_id),
+                None,
+            )
+            if linea_popup and linea_popup.item.tipo == Item.Tipo.VARIABLE:
+                movimientos_popup = list(
+                    Movimiento.objects.filter(
+                        usuario=request.user,
+                        anio=anio,
+                        mes=mes_seleccionado,
+                        item=linea_popup.item,
+                        anulado_en__isnull=True,
+                    ).order_by("id")
+                )
+
     contexto = {
             "anio": anio,
             "meses": range(1, 13),
@@ -221,6 +276,9 @@ def costos_anio(request):
             "resumen_filas": resumen_filas,
             "detalle": datos.lineas_por_mes[mes_seleccionado],
             "resumen_detalle": resumenes[mes_seleccionado - 1],
+            "item_popup": item_popup,
+            "linea_popup": linea_popup,
+            "movimientos_popup": movimientos_popup,
             "preparados": request.GET.get("preparados"),
             "tiene_costos_fijos_previos": CostoMensual.objects.filter(
                 item__usuario=request.user,
@@ -294,28 +352,61 @@ def marcar_pago_view(request, item_id, anio, mes):
 @vary_on_headers("HX-Request")
 def ingresos(request):
     anio, mes = _periodo(request)
-    queryset = list(Ingreso.objects.filter(usuario=request.user, anio=anio, mes=mes).order_by("id"))
-    resumen = resumen_mes(request.user, anio, mes)
+    queryset = list(Ingreso.objects.filter(usuario=request.user, anio=anio).order_by("mes", "id"))
+    resumenes = datos_anuales(request.user, anio).resumenes
+    resumen = resumenes[mes - 1]
     contexto = {
         "anio": anio,
         "mes": mes,
         "mes_nombre": MESES[mes - 1],
-        "ingresos": queryset,
+        "ingresos": [registro for registro in queryset if registro.mes == mes],
+        "total_ingresos_anio": sum(item.ingresos for item in resumenes),
+        "totales_categoria_anio": {
+            Ingreso.Categoria.SUELDO: sum(item.sueldo for item in resumenes),
+            Ingreso.Categoria.ADICIONAL: sum(item.adicional for item in resumenes),
+            Ingreso.Categoria.DESCUENTO: sum(item.descuento for item in resumenes),
+        },
+        "meses_ingresos": [
+            {
+                "mes": numero,
+                "nombre": MESES[numero - 1],
+                "resumen": resumen_mes,
+                "registros": [registro for registro in queryset if registro.mes == numero],
+                "categorias": tuple(
+                    (
+                        categoria.label,
+                        total,
+                        [
+                            registro
+                            for registro in queryset
+                            if registro.mes == numero and registro.categoria == categoria
+                        ],
+                        categoria,
+                    )
+                    for categoria, total in (
+                        (Ingreso.Categoria.SUELDO, resumen_mes.sueldo),
+                        (Ingreso.Categoria.ADICIONAL, resumen_mes.adicional),
+                        (Ingreso.Categoria.DESCUENTO, resumen_mes.descuento),
+                    )
+                ),
+            }
+            for numero, resumen_mes in enumerate(resumenes, start=1)
+        ],
         "categorias": (
             (
                 Ingreso.Categoria.SUELDO.label,
                 resumen.sueldo,
-                [i for i in queryset if i.categoria == Ingreso.Categoria.SUELDO],
+                [i for i in queryset if i.mes == mes and i.categoria == Ingreso.Categoria.SUELDO],
             ),
             (
                 Ingreso.Categoria.ADICIONAL.label,
                 resumen.adicional,
-                [i for i in queryset if i.categoria == Ingreso.Categoria.ADICIONAL],
+                [i for i in queryset if i.mes == mes and i.categoria == Ingreso.Categoria.ADICIONAL],
             ),
             (
                 Ingreso.Categoria.DESCUENTO.label,
                 resumen.descuento,
-                [i for i in queryset if i.categoria == Ingreso.Categoria.DESCUENTO],
+                [i for i in queryset if i.mes == mes and i.categoria == Ingreso.Categoria.DESCUENTO],
             ),
         ),
     }

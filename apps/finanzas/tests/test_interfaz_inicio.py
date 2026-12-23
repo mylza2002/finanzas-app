@@ -27,7 +27,7 @@ class InterfazInicioTests(TestCase):
         self.assertContains(response, "Sueldo")
         self.assertContains(response, "Adicional")
         self.assertContains(response, "Descuento")
-        self.assertContains(response, "Aún no hay registros", count=3)
+        self.assertContains(response, "Aún no hay registros", count=36)
 
     def test_flujo_crea_item_costo_ingreso_y_gasto(self):
         response = self.client.post(

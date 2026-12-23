@@ -19,11 +19,26 @@
       <div id="section-resumen-content" class="section-content" x-show="secciones.resumen" x-cloak>
         <div class="page-heading"><div><p class="eyebrow">RESUMEN</p><h1>{{ mes_nombre }} {{ anio }}</h1></div></div>
         <section class="summary-grid" aria-label="Resumen del mes">
-          <article class="card summary-card"><span>Ingresos</span><strong>{{ resumen.ingresos|cop }}</strong></article>
-          <article class="card summary-card"><span>Gastado (pagado + adicionales)</span><strong>{{ resumen.gastado|cop }}</strong></article>
-          <article class="card summary-card {% if resumen.saldo_actual >= 0 %}balance-positive{% else %}balance-negative{% endif %}"><span>Saldo actual</span><strong>{{ resumen.saldo_actual|cop }}</strong></article>
-          <article class="card summary-card"><span>Pendiente por pagar</span><strong>{{ resumen.pendiente|cop }}</strong></article>
+          <article class="card summary-card"><span>Ingresos · {{ mes_nombre }}</span><strong>{{ resumen.ingresos|cop }}</strong></article>
+          <article class="card summary-card"><span>Gastado (pagado + adicionales) · {{ mes_nombre }}</span><strong>{{ resumen.gastado|cop }}</strong></article>
+          <article class="card summary-card {% if resumen.saldo_actual >= 0 %}balance-positive{% else %}balance-negative{% endif %}"><span>Saldo actual · {{ mes_nombre }}</span><strong>{{ resumen.saldo_actual|cop }}</strong></article>
+          <article class="card summary-card"><span>Pendiente por pagar · {{ mes_nombre }}</span><strong>{{ resumen.pendiente|cop }}</strong></article>
         </section>
+        {% if not sin_datos %}
+          <section class="card summary-due">
+            <div class="summary-card-heading"><strong>Por pagar en {{ mes_nombre }}</strong><small>{{ por_pagar|length }} ítems · {{ resumen.pendiente|cop }}</small></div>
+            {% for linea in por_pagar %}<div class="summary-row"><form method="post" action="{% url 'marcar_pago' linea.item.id anio mes %}">{% csrf_token %}<input type="hidden" name="pagado" value="true"><button class="button button-paid" type="submit">✓ Pagado</button></form><span>{{ linea.item.nombre }}</span><strong>{{ linea.costo|cop }}</strong></div>
+            {% empty %}<div class="summary-row balance-positive">Todo pagado ✓</div>{% endfor %}
+          </section>
+          <section class="card summary-costs"><strong>Mayores costos de {{ mes_nombre }}</strong>
+            {% for linea in mayores_costos %}<div class="summary-cost-row"><span>{{ linea.nombre }}</span><span class="summary-cost-bar"><span style="width: {{ linea.ancho }}%"></span></span><strong>{{ linea.costo|cop }}</strong></div>{% endfor %}
+          </section>
+          <div class="card table-wrap summary-year-table"><table>
+            <thead><tr><th>Mes</th><th>Ingresos</th><th>Costos</th><th>Adicionales</th><th>Saldo actual</th><th>Pendiente</th></tr></thead>
+            <tbody>{% for fila in resumenes_anuales %}<tr><th scope="row">{{ fila.nombre }}</th><td>{{ fila.resumen.ingresos|cop }}</td><td>{{ fila.resumen.total|cop }}</td><td>{{ fila.resumen.adicionales|cop }}</td><td class="{% if fila.resumen.saldo_actual >= 0 %}balance-positive{% else %}balance-negative{% endif %}">{{ fila.resumen.saldo_actual|cop }}</td><td>{{ fila.resumen.pendiente|cop }}</td></tr>{% endfor %}
+              <tr class="total-row"><th scope="row">Año</th><td>{{ totales_anuales.ingresos|cop }}</td><td>{{ totales_anuales.total|cop }}</td><td>{{ totales_anuales.adicionales|cop }}</td><td class="{% if totales_anuales.saldo_actual >= 0 %}balance-positive{% else %}balance-negative{% endif %}">{{ totales_anuales.saldo_actual|cop }}</td><td>{{ totales_anuales.pendiente|cop }}</td></tr>
+            </tbody></table></div>
+        {% endif %}
         {% if sin_datos %}
           <section class="card empty-state">
             <p class="eyebrow">EMPIEZA POR AQUÍ</p>
@@ -47,9 +62,7 @@
           <span aria-hidden="true" x-text="secciones.costos ? '▾' : '▸'">▸</span> Costos y pagos
         </button>
       </h2>
-      <div id="section-costos-content" class="section-content" x-show="secciones.costos" x-cloak
-           hx-on::response-error="this.querySelector('[data-load-error]').hidden = false"
-           hx-on::send-error="this.querySelector('[data-load-error]').hidden = false">
+      <div id="section-costos-content" class="section-content" x-show="secciones.costos" x-cloak>
         <div class="section-load-error" data-load-error hidden role="alert">
           No se pudo cargar Costos y pagos. Revisa la conexión e inténtalo de nuevo.
           <button class="button button-secondary" type="button" hx-get="{% url 'costos' %}?anio={{ anio }}&amp;mes={{ mes }}"
@@ -67,9 +80,7 @@
           <span aria-hidden="true" x-text="secciones.ingresos ? '▾' : '▸'">▸</span> Ingresos
         </button>
       </h2>
-      <div id="section-ingresos-content" class="section-content" x-show="secciones.ingresos" x-cloak
-           hx-on::response-error="this.querySelector('[data-load-error]').hidden = false"
-           hx-on::send-error="this.querySelector('[data-load-error]').hidden = false">
+      <div id="section-ingresos-content" class="section-content" x-show="secciones.ingresos" x-cloak>
         <div class="section-load-error" data-load-error hidden role="alert">
           No se pudo cargar Ingresos. Revisa la conexión e inténtalo de nuevo.
           <button class="button button-secondary" type="button" hx-get="{% url 'ingresos' %}?anio={{ anio }}&amp;mes={{ mes }}"
