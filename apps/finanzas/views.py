@@ -1,5 +1,6 @@
 from urllib.parse import urlencode
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponseNotAllowed
 from django.shortcuts import redirect, render
@@ -15,7 +16,7 @@ from .services.costos import fijar_costo, marcar_pago
 from .services.errores import ReglaDeNegocio
 from .services.ingresos import registrar_ingreso
 from .services.movimientos import anular_movimiento, editar_movimiento, registrar_movimiento, restaurar_movimiento
-from .services.periodos import crear_item
+from .services.periodos import activar, activo_en, crear_item
 
 MESES = (
     "Enero",
@@ -60,6 +61,7 @@ def _render_form(request, template, context, form, status=200):
 
 def _costos_context(request, anio, mes):
     lineas = detalle_mes(request.user, anio, mes)
+    items_usuario = list(Item.objects.filter(usuario=request.user).prefetch_related("periodos"))
     movimientos = list(
         Movimiento.objects.filter(usuario=request.user, anio=anio, mes=mes, anulado_en__isnull=True)
         .select_related("item")
@@ -77,6 +79,7 @@ def _costos_context(request, anio, mes):
         "mes": mes,
         "mes_nombre": MESES[mes - 1],
         "lineas": lineas,
+        "items_inactivos": [item for item in items_usuario if not activo_en(item, anio, mes)],
         "resumen": resumen_mes(request.user, anio, mes),
         "movimientos_por_item": por_item,
         "movimientos_adicionales": adicionales,
@@ -109,6 +112,7 @@ def inicio(request):
         "mes": mes,
         "mes_nombre": MESES[mes - 1],
         "resumen": resumen,
+        "gasto_form": GastoForm(usuario=request.user, initial={"anio": anio, "mes": mes}),
         "sin_datos": not Item.objects.filter(usuario=request.user).exists()
         and not Ingreso.objects.filter(usuario=request.user).exists()
         and not request.user.movimientos.filter(anulado_en__isnull=True).exists(),
@@ -122,14 +126,38 @@ def costos(request):
     anio, mes = _periodo(request)
     contexto = _costos_context(request, anio, mes)
     if request.method == "POST":
-        form = ItemForm(request.POST)
+        if request.POST.get("modo") == "activar":
+            try:
+                item_id = int(request.POST["item_id"])
+            except (KeyError, TypeError, ValueError):
+                messages.error(request, "Selecciona un ítem existente para activarlo.")
+                return _periodo_redirect("inicio", anio, mes)
+            item = Item.objects.filter(usuario=request.user, pk=item_id).first()
+            if item is None:
+                messages.error(request, "El ítem no está disponible para esta cuenta.")
+                return _periodo_redirect("inicio", anio, mes)
+            try:
+                activar(item, anio, mes)
+            except ReglaDeNegocio as exc:
+                messages.error(request, str(exc))
+            else:
+                messages.success(request, f"{item.nombre} se activó desde {MESES[mes - 1]} {anio}.")
+            destino = "inicio" if request.POST.get("origen") == "pagina_unica" else "costos"
+            return _periodo_redirect(destino, anio, mes)
+
+        datos = request.POST.copy()
+        if datos.get("tipo_selector") == "checkbox":
+            datos["tipo"] = Item.Tipo.VARIABLE if datos.get("variable") else Item.Tipo.FIJO
+        form = ItemForm(datos)
         if form.is_valid():
             try:
                 crear_item(request.user, form.cleaned_data["nombre"], form.cleaned_data["tipo"], anio, mes)
             except ReglaDeNegocio as exc:
                 form.add_error(None, str(exc))
             else:
-                return _periodo_redirect("costos", anio, mes)
+                messages.success(request, f"{form.cleaned_data['nombre']} se agregó a {MESES[mes - 1]} {anio}.")
+                destino = "inicio" if request.POST.get("origen") == "pagina_unica" else "costos"
+                return _periodo_redirect(destino, anio, mes)
         return _render_form(request, "costos.html", contexto, form, 422)
     contexto["item_form"] = ItemForm(initial={"anio": anio, "mes": mes})
     template = "partials/costos_mes_panel.html" if request.headers.get("HX-Request") == "true" else "costos.html"
@@ -332,6 +360,9 @@ def registrar_gasto_view(request):
         except ReglaDeNegocio as exc:
             form.add_error(None, str(exc))
         else:
+            if request.POST.get("origen") == "pagina_unica":
+                messages.success(request, "Gasto guardado.")
+                return _periodo_redirect("inicio", anio, mes)
             return _periodo_redirect("gastos", anio, mes)
     movimientos = request.user.movimientos.filter(
         anio=anio, mes=mes, anulado_en__isnull=True

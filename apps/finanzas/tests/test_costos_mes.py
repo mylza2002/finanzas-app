@@ -6,9 +6,9 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from ..models import Movimiento
+from ..models import Item, Movimiento
 from ..services.movimientos import registrar_movimiento
-from ..services.periodos import crear_item
+from ..services.periodos import activo_en, archivar, crear_item
 
 
 class CostosMesBase(TestCase):
@@ -21,6 +21,46 @@ class CostosMesBase(TestCase):
 
 
 class CostosMesTests(CostosMesBase):
+    def test_totales_son_filas_de_tabla_y_adicional_inicia_plegado(self):
+        response = self.client.get(reverse("costos"), self.periodo)
+
+        self.assertContains(response, 'class="cost-totals"')
+        self.assertNotContains(response, 'class="totals-card"')
+        self.assertContains(response, "Total + adicionales")
+        self.assertContains(response, "Disponible (ingresos)")
+        self.assertContains(response, "Saldo actual (lo que tienes hoy)")
+        self.assertContains(response, "Adicional <small>… extra</small>")
+
+    def test_alta_compacta_crea_variable_y_activa_item_existente(self):
+        creado = self.client.post(
+            reverse("crear_item"),
+            {
+                **self.periodo,
+                "origen": "pagina_unica",
+                "tipo_selector": "checkbox",
+                "modo": "nuevo",
+                "nombre": "Mercado demo",
+                "variable": "1",
+            },
+        )
+        self.assertRedirects(creado, "/?anio=2026&mes=3")
+        variable = Item.objects.get(usuario=self.usuario, nombre="Mercado demo")
+        self.assertEqual(variable.tipo, Item.Tipo.VARIABLE)
+
+        inactivo = crear_item(self.usuario, "Seguro", Item.Tipo.FIJO, self.anio, 1)
+        archivar(inactivo, self.anio, 1)
+        activado = self.client.post(
+            reverse("crear_item"),
+            {
+                **self.periodo,
+                "origen": "pagina_unica",
+                "modo": "activar",
+                "item_id": str(inactivo.id),
+            },
+        )
+        self.assertRedirects(activado, "/?anio=2026&mes=3")
+        self.assertTrue(activo_en(inactivo, self.anio, self.mes))
+
     def test_muestra_costos_pago_adicional_totales_y_detalle_variable(self):
         fijo = crear_item(self.usuario, "Internet", "fijo", self.anio, self.mes)
         variable = crear_item(self.usuario, "Mercado", "variable", self.anio, self.mes)

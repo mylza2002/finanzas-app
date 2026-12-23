@@ -36,7 +36,7 @@
               {% for celda in fila.celdas %}
                 <td class="{% if forloop.counter == mes_seleccionado %}month-selected{% endif %}">
                   {% if celda %}
-                    <a class="year-cell" href="?anio={{ anio }}&amp;mes={{ forloop.counter }}&amp;popup=1" aria-label="{{ fila.item.nombre }}, mes {{ forloop.counter }}: {{ celda.costo|cop }}, {% if celda.pagado %}pagado{% else %}pendiente{% endif %}">
+                    <a class="year-cell" href="?anio={{ anio }}&amp;mes={{ forloop.counter }}&amp;popup=1" hx-get="?anio={{ anio }}&amp;mes={{ forloop.counter }}&amp;popup=1" hx-select="#cost-year-panel" hx-target="#section-costos-content" hx-swap="innerHTML" hx-push-url="true" aria-label="{{ fila.item.nombre }}, mes {{ forloop.counter }}: {{ celda.costo|cop }}, {% if celda.pagado %}pagado{% else %}pendiente{% endif %}">
                       {{ celda.costo|cop }} <span aria-hidden="true">{% if celda.pagado %}✓{% else %}·{% endif %}</span>
                     </a>
                   {% else %}<span class="muted">—</span>{% endif %}
@@ -48,14 +48,14 @@
           {% endfor %}
           <tr>
             <th scope="row">Adicional</th><td>{{ resumen_filas.3.total|cop }}</td>
-            {% for valor in resumen_filas.3.celdas %}<td class="{% if forloop.counter == mes_seleccionado %}month-selected{% endif %}"><a class="year-cell" href="?anio={{ anio }}&amp;mes={{ forloop.counter }}&amp;popup=1">{{ valor|cop }}</a></td>{% endfor %}
+            {% for valor in resumen_filas.3.celdas %}<td class="{% if forloop.counter == mes_seleccionado %}month-selected{% endif %}"><a class="year-cell" href="?anio={{ anio }}&amp;mes={{ forloop.counter }}&amp;popup=1" hx-get="?anio={{ anio }}&amp;mes={{ forloop.counter }}&amp;popup=1" hx-select="#cost-year-panel" hx-target="#section-costos-content" hx-swap="innerHTML" hx-push-url="true">{{ valor|cop }}</a></td>{% endfor %}
           </tr>
         </tbody>
         <tfoot>
           {% for fila in resumen_filas %}
             <tr class="{% if forloop.first or forloop.counter == 5 or forloop.counter == 7 %}year-total-row{% endif %}">
               <th scope="row">{{ fila.etiqueta }}</th><td>{{ fila.total|cop }}</td>
-              {% for valor in fila.celdas %}<td class="{% if forloop.counter == mes_seleccionado %}month-selected{% endif %}"><a class="year-cell" href="?anio={{ anio }}&amp;mes={{ forloop.counter }}&amp;popup=1">{{ valor|cop }}</a></td>{% endfor %}
+              {% for valor in fila.celdas %}<td class="{% if forloop.counter == mes_seleccionado %}month-selected{% endif %}"><a class="year-cell" href="?anio={{ anio }}&amp;mes={{ forloop.counter }}&amp;popup=1" hx-get="?anio={{ anio }}&amp;mes={{ forloop.counter }}&amp;popup=1" hx-select="#cost-year-panel" hx-target="#section-costos-content" hx-swap="innerHTML" hx-push-url="true">{{ valor|cop }}</a></td>{% endfor %}
             </tr>
           {% endfor %}
         </tfoot>
@@ -64,15 +64,17 @@
     <p class="muted year-grid-legend">· Pendiente · ✓ Pagado · — Ítem inactivo en ese mes</p>
   </section>
 
-  <dialog class="month-dialog" aria-labelledby="month-dialog-title" data-month-dialog>
+  <dialog class="month-dialog" role="dialog" aria-modal="true" aria-labelledby="month-dialog-title"
+          data-reusable-dialog data-open-on-load="{% if request.GET.popup %}true{% else %}false{% endif %}"
+          data-url-popup="{% if request.GET.popup %}true{% else %}false{% endif %}">
     <div class="month-dialog-panel">
       <header class="month-dialog-heading">
         <nav aria-label="Navegar meses">
-          {% if mes_seleccionado > 1 %}<a class="button button-secondary" href="?anio={{ anio }}&amp;mes={{ mes_seleccionado|add:'-1' }}&amp;popup=1" aria-label="Mes anterior">‹</a>{% endif %}
+          {% if mes_seleccionado > 1 %}<a class="button button-secondary" href="?anio={{ anio }}&amp;mes={{ mes_seleccionado|add:'-1' }}&amp;popup=1" hx-get="?anio={{ anio }}&amp;mes={{ mes_seleccionado|add:'-1' }}&amp;popup=1" hx-select="#cost-year-panel" hx-target="#section-costos-content" hx-swap="innerHTML" hx-push-url="true" aria-label="Mes anterior">‹</a>{% endif %}
           <h2 id="month-dialog-title">{{ mes_nombre }} {{ anio }}</h2>
-          {% if mes_seleccionado < 12 %}<a class="button button-secondary" href="?anio={{ anio }}&amp;mes={{ mes_seleccionado|add:'1' }}&amp;popup=1" aria-label="Mes siguiente">›</a>{% endif %}
+          {% if mes_seleccionado < 12 %}<a class="button button-secondary" href="?anio={{ anio }}&amp;mes={{ mes_seleccionado|add:'1' }}&amp;popup=1" hx-get="?anio={{ anio }}&amp;mes={{ mes_seleccionado|add:'1' }}&amp;popup=1" hx-select="#cost-year-panel" hx-target="#section-costos-content" hx-swap="innerHTML" hx-push-url="true" aria-label="Mes siguiente">›</a>{% endif %}
         </nav>
-        <a class="button button-secondary" href="?anio={{ anio }}" aria-label="Cerrar detalle">×</a>
+        <button class="button button-secondary" type="button" data-dialog-close aria-label="Cerrar detalle" autofocus>×</button>
       </header>
       <p>Total de costos: <strong>{{ resumen_detalle.total|cop }}</strong> · Adicional: <strong>{{ resumen_detalle.adicionales|cop }}</strong></p>
       <div class="table-wrap">
@@ -88,13 +90,4 @@
       <footer><a class="button button-primary" href="{% url 'costos' %}?anio={{ anio }}&amp;mes={{ mes_seleccionado }}">Abrir vista Mes</a></footer>
     </div>
   </dialog>
-  <script>
-    (() => {
-      const dialog = document.querySelector("[data-month-dialog]");
-      if (new URLSearchParams(window.location.search).has("popup")) dialog.showModal();
-      dialog.addEventListener("click", (event) => {
-        if (event.target === dialog) window.location.href = "?anio={{ anio }}";
-      });
-    })();
-  </script>
   </div>

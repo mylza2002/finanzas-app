@@ -2,11 +2,11 @@
 {% load finanzas %}
 {% block title %}{{ mes_nombre }} {{ anio }} · Finanzas{% endblock %}
 {% block content %}
-  <div class="single-page" x-data="{ secciones: { resumen: true, costos: false, ingresos: false } }">
+  <div class="single-page" x-data="{ secciones: { resumen: true, costos: false, ingresos: false }, activa: 'resumen' }">
     <nav class="section-nav" aria-label="Secciones">
-      <button class="section-nav-button" data-section-button type="button" @click="if (!secciones.resumen) $refs.resumenToggle.click(); $nextTick(() => $refs.resumenSection.scrollIntoView({behavior: 'smooth', block: 'start'}))">Resumen</button>
-      <button class="section-nav-button" data-section-button type="button" @click="if (!secciones.costos) $refs.costosToggle.click(); $nextTick(() => $refs.costosSection.scrollIntoView({behavior: 'smooth', block: 'start'}))">Costos y pagos</button>
-      <button class="section-nav-button" data-section-button type="button" @click="if (!secciones.ingresos) $refs.ingresosToggle.click(); $nextTick(() => $refs.ingresosSection.scrollIntoView({behavior: 'smooth', block: 'start'}))">Ingresos</button>
+      <button class="section-nav-button" data-section-button type="button" :class="{on: activa === 'resumen'}" :aria-current="activa === 'resumen' ? 'page' : null" @click="activa = 'resumen'; if (!secciones.resumen) $refs.resumenToggle.click(); $nextTick(() => $refs.resumenSection.scrollIntoView({behavior: 'smooth', block: 'start'}))">Resumen</button>
+      <button class="section-nav-button" data-section-button type="button" :class="{on: activa === 'costos'}" :aria-current="activa === 'costos' ? 'page' : null" @click="activa = 'costos'; if (!secciones.costos) $refs.costosToggle.click(); $nextTick(() => $refs.costosSection.scrollIntoView({behavior: 'smooth', block: 'start'}))">Costos y pagos</button>
+      <button class="section-nav-button" data-section-button type="button" :class="{on: activa === 'ingresos'}" :aria-current="activa === 'ingresos' ? 'page' : null" @click="activa = 'ingresos'; if (!secciones.ingresos) $refs.ingresosToggle.click(); $nextTick(() => $refs.ingresosSection.scrollIntoView({behavior: 'smooth', block: 'start'}))">Ingresos</button>
     </nav>
 
     <section id="section-resumen" class="page-section" x-ref="resumenSection">
@@ -20,8 +20,8 @@
         <div class="page-heading"><div><p class="eyebrow">RESUMEN</p><h1>{{ mes_nombre }} {{ anio }}</h1></div></div>
         <section class="summary-grid" aria-label="Resumen del mes">
           <article class="card summary-card"><span>Ingresos</span><strong>{{ resumen.ingresos|cop }}</strong></article>
-          <article class="card summary-card"><span>Gastado</span><strong>{{ resumen.gastado|cop }}</strong></article>
-          <article class="card summary-card"><span>Saldo actual</span><strong>{{ resumen.saldo_actual|cop }}</strong></article>
+          <article class="card summary-card"><span>Gastado (pagado + adicionales)</span><strong>{{ resumen.gastado|cop }}</strong></article>
+          <article class="card summary-card {% if resumen.saldo_actual >= 0 %}balance-positive{% else %}balance-negative{% endif %}"><span>Saldo actual</span><strong>{{ resumen.saldo_actual|cop }}</strong></article>
           <article class="card summary-card"><span>Pendiente por pagar</span><strong>{{ resumen.pendiente|cop }}</strong></article>
         </section>
         {% if sin_datos %}
@@ -77,5 +77,38 @@
         </div>
       </div>
     </section>
+
+    <button class="floating-expense-button" type="button" data-dialog-open="quick-expense-dialog" aria-haspopup="dialog">
+      + Gasto
+    </button>
+
+    <dialog id="quick-expense-dialog" class="app-dialog" role="dialog" aria-modal="true"
+            aria-labelledby="quick-expense-title" data-reusable-dialog>
+      <div class="app-dialog-panel">
+        <header class="app-dialog-heading">
+          <h2 id="quick-expense-title">Agregar gasto</h2>
+          <button class="button button-secondary" type="button" data-dialog-close aria-label="Cerrar registro de gasto">×</button>
+        </header>
+        <form class="form-stack quick-expense-form" method="post"
+              action="{% url 'registrar_gasto' %}?anio={{ anio }}&amp;mes={{ mes }}">
+          {% csrf_token %}
+          <input type="hidden" name="origen" value="pagina_unica">
+          <input type="hidden" name="anio" value="{{ anio }}">
+          <input type="hidden" name="mes" value="{{ mes }}">
+          {% if gasto_form.errors %}<div class="form-error" role="alert">{{ gasto_form.non_field_errors }}{% for field in gasto_form %}{{ field.errors }}{% endfor %}</div>{% endif %}
+          <label for="id_monto">Valor (COP)</label>
+          <input id="id_monto" name="monto" type="number" min="1" step="1" required inputmode="numeric" autofocus>
+          <label for="id_item">Destino</label>
+          {{ gasto_form.item }}
+          <label for="id_descripcion">Descripción</label>
+          <input id="id_descripcion" name="descripcion" maxlength="200" placeholder="Ej. Mercado">
+          <p class="quick-expense-month">Mes: <strong>{{ mes_nombre }} {{ anio }}</strong></p>
+          <div class="action-row">
+            <button class="button button-primary" type="submit">Guardar gasto</button>
+            <button class="button button-secondary" type="button" data-dialog-close>Cancelar</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
   </div>
 {% endblock %}

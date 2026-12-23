@@ -4,7 +4,7 @@ from django.test import Client, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from apps.finanzas.models import Item, ItemPeriodo
+from apps.finanzas.models import Ingreso, Item, ItemPeriodo, Movimiento
 
 
 class ShellTests(TestCase):
@@ -32,6 +32,44 @@ class ShellTests(TestCase):
         response = self.client.get(reverse("inicio"))
 
         self.assertNotContains(response, "Continúa registrando")
+
+    def test_dialogo_gasto_tiene_modal_campos_etiquetas_y_mes_actual(self):
+        response = self.client.get(reverse("inicio"), {"anio": 2026, "mes": 11})
+
+        self.assertContains(response, 'id="quick-expense-dialog"')
+        self.assertContains(response, 'aria-modal="true"')
+        self.assertContains(response, 'data-dialog-open="quick-expense-dialog"')
+        self.assertContains(response, "Valor (COP)")
+        self.assertContains(response, "Destino")
+        self.assertContains(response, "Descripción")
+        self.assertContains(response, "Mes: <strong>Noviembre 2026</strong>")
+        self.assertContains(response, "Cancelar")
+        self.assertContains(response, "Guardar gasto")
+
+    def test_registro_rapido_guarda_gasto_y_vuelve_a_resumen(self):
+        response = self.client.post(
+            reverse("registrar_gasto"),
+            {"anio": 2026, "mes": 11, "origen": "pagina_unica", "item": "", "descripcion": "Café demo", "monto": 8_000},
+        )
+
+        self.assertRedirects(response, "/?anio=2026&mes=11")
+        gasto = Movimiento.objects.get(usuario=self.usuario)
+        self.assertEqual((gasto.anio, gasto.mes, gasto.monto, gasto.descripcion), (2026, 11, 8_000, "Café demo"))
+
+    def test_resumen_aplica_clase_de_saldo_segun_signo(self):
+        Ingreso.objects.create(
+            usuario=self.usuario,
+            anio=2026,
+            mes=11,
+            categoria=Ingreso.Categoria.SUELDO,
+            monto=100,
+        )
+        positivo = self.client.get(reverse("inicio"), {"anio": 2026, "mes": 11})
+        self.assertContains(positivo, "balance-positive")
+
+        Movimiento.objects.create(usuario=self.usuario, anio=2026, mes=11, monto=200, descripcion="Gasto demo")
+        negativo = self.client.get(reverse("inicio"), {"anio": 2026, "mes": 11})
+        self.assertContains(negativo, "balance-negative")
 
     def test_htmx_y_alpine_se_cargan_desde_static_local_sin_cdn(self):
         response = self.client.get(reverse("inicio"))
