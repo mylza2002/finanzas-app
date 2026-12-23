@@ -132,7 +132,7 @@ th:first-child { position: sticky; left: 0; text-align: left; }
 .inline-form { display: flex; flex-wrap: wrap; justify-content: end; gap: .35rem; }
 .inline-form input { width: 96px; flex: 0 0 96px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
 .cost-table .inline-form .button { padding: 3px 5px; font-size: 12px; }
-.button-paid { background: var(--accent); color: #fff; border-color: var(--accent); }
+.button-paid { background: var(--surface); color: var(--accent); border-color: var(--border); }
 .button-danger { border: 1px solid var(--border); background: var(--surface); color: var(--danger); }
 .table-wrap { width: 100%; overflow-x: auto; }
 .cost-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
