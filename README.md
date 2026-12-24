@@ -1,6 +1,6 @@
 # Finanzas
 
-App web instalable (PWA) para llevar ingresos, costos, pagos y gastos por mes y año. **Estado:** F1, F2 ruta B, F3a, F3b y F3-paridad (PR #7) completadas y fusionadas; F3c se implementa en `f3c-ciclo-vida-items`. No empezar F3d antes de aprobar su PR. La importación del Excel es opcional.
+App web instalable (PWA) para llevar ingresos, costos, pagos y gastos por mes y año. **Estado:** F1, F2 ruta B, F3a, F3b y F3-paridad (PR #7) completadas y fusionadas; F3c está en el PR #8, en borrador. No empezar F3d antes de aprobar su PR. La importación del Excel es opcional.
 
 ## Empezar
 ```powershell
