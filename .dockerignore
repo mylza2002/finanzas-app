@@ -1,0 +1,14 @@
+.git/
+.venv/
+.tmp-test/
+__pycache__/
+*.py[cod]
+*.sqlite3
+.env
+.env.*
+staticfiles/
+media/
+docs/evidence/
+node_modules/
+.pytest_cache/
+.ruff_cache/

@@ -15,7 +15,7 @@
 ## Estado de ejecución
 
 - F1, F2 (ruta B), F3a, F3b y F3-paridad (PR #7) están completadas y fusionadas en `main`.
-- F3c está en auditoría técnica en la rama `f3c-ciclo-vida-items`; la implementación espera la aprobación del usuario sobre el modelo temporal del tipo de ítem y las reglas de conversión descritas en la revisión de fase.
+- F3c está implementada en `f3c-ciclo-vida-items`, con ADR 010 aprobado. El PR se abrirá en borrador; falta resolver la diferencia del panel diferido documentada en `docs/08-calidad-pruebas.md`.
 - F3d y las fases posteriores aún no han comenzado.
 
 Antes de F6 se debe decidir y documentar la retención de movimientos anulados. Hoy se conservan sin purga automática; definir plazo, proceso de depuración y efecto sobre idempotencia/`client_uuid` antes de automatizar una eliminación.

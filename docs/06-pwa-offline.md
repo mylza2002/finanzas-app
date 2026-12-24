@@ -16,6 +16,7 @@ iOS: se instala con «Agregar a pantalla de inicio»; las notificaciones y el al
 Almacén `cola` con clave `client_uuid`:
 `{ client_uuid, anio, mes, item_id|null, monto, descripcion, ocurrido_en, estado: pendiente|enviando|rechazado|anulado, motivo? }`
 - `client_uuid` = `crypto.randomUUID()` al guardar. `anio/mes` según la fecha local de la compra o el mes elegido.
+- El destino cacheado incluirá el identificador del episodio variable efectivo junto al ítem/período observado. F5 debe enviar esa identidad/version al sincronizar; si la actividad, tipo o episodio cambió mientras estaba offline, el servidor no reasigna el gasto al episodio nuevo y responde `rechazado` con motivo para conservarlo en revisión.
 - La interfaz muestra los pendientes en el mes con etiqueta «pendiente de sincronizar»; se pueden editar o borrar mientras no se envíen.
 
 ## Sincronización
@@ -30,7 +31,7 @@ Respuesta `200` (por elemento):
 ```json
 { "resultados": [ { "client_uuid": "…", "estado": "creado|duplicado|rechazado|anulado", "id": 987, "motivo": "El ítem no está activo en ese mes" } ] }
 ```
-Servidor: usa `registrar_movimiento` (idempotente). `duplicado` se trata como éxito. Si el `client_uuid` ya pertenece a un movimiento con `anulado_en` no nulo, responde `anulado` (no `rechazado`); el cliente elimina esa entrada de su cola sin pedir revisión ni recrear el movimiento. `rechazado` → el cliente marca «requiere revisión» y permite reasignar destino/mes. Sesión vencida (`401/403`): conservar la cola y pedir iniciar sesión; no descartar nada.
+Servidor: usa `registrar_movimiento` (idempotente), resolviendo el tipo y episodio por el mes real del gasto. `duplicado` se trata como éxito. Si el `client_uuid` ya pertenece a un movimiento con `anulado_en` no nulo, responde `anulado` (no `rechazado`); el cliente elimina esa entrada de su cola sin pedir revisión ni recrear el movimiento. Un episodio cambiado o un período inactivo responde `rechazado` con motivo y el cliente conserva «requiere revisión»; nunca se reasigna silenciosamente. Sesión vencida (`401/403`): conservar la cola y pedir iniciar sesión; no descartar nada.
 
 El endpoint de sincronización se implementa en F5; este estado forma parte del contrato objetivo.
 

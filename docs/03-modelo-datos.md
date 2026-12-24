@@ -4,14 +4,17 @@ Implementado en `apps/finanzas/models.py` (fuente de verdad) y migraciones `0001
 
 | Tabla | Campos clave | Restricciones |
 |---|---|---|
-| `item` | usuario, nombre, tipo (`fijo`/`variable`), redondeado, orden | UNIQUE(usuario, lower(nombre)) — incluye archivados |
-| `itemperiodo` | item, desde (día 1), hasta (día 1, NULL = abierto) | CHECK hasta ≥ desde; **EXCLUDE gist** sin traslape (solo PostgreSQL) |
+| `item` | usuario, nombre, redondeado, orden, versión de coordinación | UNIQUE(usuario, lower(nombre)) — incluye archivados |
+| `itemperiodo` | item, desde (día 1), hasta (día 1, NULL = abierto), tipo, episodio variable nullable OneToOne | CHECK hasta ≥ desde y tipo/episodio coherentes; **EXCLUDE gist** sin traslape (solo PostgreSQL) |
+| `episodiovariable` | item, creado_en | Una etapa identificable que sobrevive a su cierre; puede quedar sin período efectivo si la conversión ocurre en el primer mes |
+| `basevariablemensual` | episodio, anio, mes, monto entero ≥ 0 | UNIQUE(episodio, anio, mes); CHECK mes 1..12 y monto ≥ 0; no es movimiento real |
+| `operacionitem` | usuario, item, tipo, creada_en, vence_en, estado, version_resultante, estado_previo mínimo | Índice (usuario, estado, vence_en); se usa para Deshacer 5 s y detectar cambios posteriores |
 | `costomensual` | item, anio, mes, monto ≥ 0, pagado | UNIQUE(item, anio, mes); CHECK mes 1..12. `monto` se ignora en variables |
-| `movimiento` | usuario, item (NULL = Adicional), anio, mes, descripcion, monto > 0, ocurrido_en, client_uuid, creado_en, `anulado_en` nullable | CHECK mes, monto; UNIQUE(usuario, client_uuid) si no nulo; índices (usuario,anio,mes) e (item,anio,mes); FK `PROTECT` a item; borrado lógico: NULL activo, timestamp anulado |
+| `movimiento` | usuario, item (NULL = Adicional), episodio variable nullable, anio, mes, descripcion, monto > 0, ocurrido_en, client_uuid, creado_en, `anulado_en` nullable | CHECK mes, monto; UNIQUE(usuario, client_uuid) si no nulo; índices (usuario,anio,mes), (item,anio,mes), episodio; FKs `PROTECT`; borrado lógico: NULL activo, timestamp anulado |
 | `ingreso` | usuario, anio, mes, categoria (`sueldo`/`adicional`/`descuento`), descripcion, monto > 0 | CHECK mes, monto; índice (usuario,anio,mes) |
 
 ## Relaciones
-`usuario 1─N item 1─N itemperiodo` · `item 1─N costomensual` · `item 1─N movimiento (nullable)` · `usuario 1─N movimiento/ingreso`.
+`usuario 1─N item 1─N itemperiodo` · `item 1─N episodovariable` · `itemperiodo 0..1─1 episodio efectivo` · `episodio 1─N base mensual/movimiento` · `item 1─N costomensual/operacion` · `usuario 1─N movimiento/ingreso/operacion`.
 
 ## Notas
 - Los ítems **no** tienen `usuario` en `costomensual`: se accede vía `item__usuario`.

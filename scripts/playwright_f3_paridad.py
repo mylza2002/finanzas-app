@@ -82,7 +82,18 @@ def verify_year_dialog(page: Page) -> None:
     expect(page).not_to_have_url(re.compile(r"popup=1"))
 
 
-def capture(page: Page, folder: Path, prefix: str) -> None:
+def set_theme(page: Page, theme: str) -> None:
+    theme_value = {"claro": "light", "oscuro": "dark"}.get(theme, theme)
+    toggle = page.locator("[data-theme-toggle]")
+    for _ in range(3):
+        if page.locator("html").get_attribute("data-theme") == theme_value:
+            return
+        toggle.click()
+    expect(page.locator("html")).to_have_attribute("data-theme", theme_value)
+
+
+def capture(page: Page, folder: Path, prefix: str, theme: str) -> None:
+    set_theme(page, theme)
     page.screenshot(path=folder / f"{prefix}-sections.png", full_page=True)
     page.get_by_role("button", name="+ Gasto").click()
     expect(page.locator("#quick-expense-dialog")).to_be_visible()
@@ -106,7 +117,8 @@ def main() -> None:
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
-        checks = browser.new_page(viewport={"width": 1280, "height": 900})
+        checks_context = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+        checks = checks_context.new_page()
         login(checks, base_url, args.demo_password)
         checks.locator("#global-anio").select_option(str(args.year))
         checks.locator("#global-mes").select_option(str(args.month))
@@ -115,20 +127,28 @@ def main() -> None:
         verify_expense_dialog(checks)
         verify_year_dialog(checks)
         checks.close()
-        print("Playwright: reintento de red, contenido recuperado, Esc, fondo, foco y aria-modal verificados.")
+        checks_context.close()
+        print(
+            "Playwright: reintento, diálogo, foco, Esc, clic fuera y aria-modal verificados "
+            "sobre la base sintética."
+        )
 
         if not args.verify_only:
             args.capture_dir.mkdir(parents=True, exist_ok=True)
             for width, label in ((1280, "escritorio-1280"), (390, "celular-390")):
                 for theme in ("claro", "oscuro"):
-                    context = browser.new_context(viewport={"width": width, "height": 900})
-                    context.add_init_script(f"localStorage.setItem('finanzas-theme', '{theme}')")
+                    context = browser.new_context(
+                        viewport={"width": width, "height": 900}, service_workers="block"
+                    )
+                    theme_value = {"claro": "light", "oscuro": "dark"}[theme]
+                    context.add_init_script(f"localStorage.setItem('finanzas-theme', '{theme_value}')")
                     page = context.new_page()
                     login(page, base_url, args.demo_password)
+                    set_theme(page, theme)
                     page.locator("#global-anio").select_option(str(args.year))
                     page.locator("#global-mes").select_option(str(args.month))
                     open_sections(page)
-                    capture(page, args.capture_dir, f"{label}-{theme}")
+                    capture(page, args.capture_dir, f"{label}-{theme}", theme)
                     context.close()
             print(f"Capturas guardadas en {args.capture_dir.resolve()}")
         browser.close()
