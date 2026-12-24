@@ -60,6 +60,11 @@ def verify_expense_dialog(page: Page) -> None:
     expect(dialog).not_to_be_visible()
     expect(opener).to_be_focused()
 
+    opener.click()
+    page.get_by_role("button", name="Cancelar").click()
+    expect(dialog).not_to_be_visible()
+    expect(opener).to_be_focused()
+
 
 def open_year_dialog(page: Page) -> None:
     page.locator("#cost-month-panel .cost-view-switch a", has_text="Año").click()

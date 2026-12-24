@@ -81,12 +81,12 @@
       <header class="month-dialog-heading">
         <nav aria-label="Navegar meses">
           {% if mes_seleccionado > 1 %}<a class="button button-secondary" href="{% url 'costos_anio' %}?anio={{ anio }}&amp;mes={{ mes_seleccionado|add:'-1' }}&amp;popup=1{% if item_popup %}&amp;item={{ item_popup }}{% endif %}" hx-get="{% url 'costos_anio' %}?anio={{ anio }}&amp;mes={{ mes_seleccionado|add:'-1' }}&amp;popup=1{% if item_popup %}&amp;item={{ item_popup }}{% endif %}" hx-select="#cost-year-panel" hx-target="#section-costos-content" hx-swap="innerHTML" hx-push-url="true" aria-label="Mes anterior">‹</a>{% endif %}
-          <h2 id="month-dialog-title">{% if linea_popup %}{{ linea_popup.item.nombre }}{% elif item_popup == "adicional" %}Adicional{% else %}Detalle{% endif %} / {{ mes_nombre }} {{ anio }}</h2>
+          <h2 id="month-dialog-title">{% if linea_popup %}{{ linea_popup.item.nombre }} · {% elif item_popup == "adicional" %}Adicional · {% else %}Detalle · {% endif %}{{ mes_nombre }} {{ anio }}</h2>
           {% if mes_seleccionado < 12 %}<a class="button button-secondary" href="{% url 'costos_anio' %}?anio={{ anio }}&amp;mes={{ mes_seleccionado|add:'1' }}&amp;popup=1{% if item_popup %}&amp;item={{ item_popup }}{% endif %}" hx-get="{% url 'costos_anio' %}?anio={{ anio }}&amp;mes={{ mes_seleccionado|add:'1' }}&amp;popup=1{% if item_popup %}&amp;item={{ item_popup }}{% endif %}" hx-select="#cost-year-panel" hx-target="#section-costos-content" hx-swap="innerHTML" hx-push-url="true" aria-label="Mes siguiente">›</a>{% endif %}
         </nav>
         <button class="button button-secondary" type="button" data-dialog-close aria-label="Cerrar detalle" autofocus>×</button>
       </header>
-      <p>Total del mes: <strong>{% if linea_popup %}{{ linea_popup.costo|cop }}{% elif item_popup == "adicional" %}{{ resumen_detalle.adicionales|cop }}{% else %}$0{% endif %}</strong>{% if linea_popup %} ? {% if linea_popup.pagado %}Pagado{% else %}Pendiente{% endif %}{% endif %}</p>
+      <p>Total del mes: <strong>{% if linea_popup %}{{ linea_popup.costo|cop }}{% elif item_popup == "adicional" %}{{ resumen_detalle.adicionales|cop }}{% else %}$0{% endif %}</strong></p>
       {% if item_popup == "adicional" %}{% include "partials/movimientos_detalle.html" with movimientos=movimientos_popup %}
       {% elif linea_popup and linea_popup.item.tipo == "variable" %}{% include "partials/movimientos_detalle.html" with movimientos=movimientos_popup item_id=linea_popup.item.id %}{% endif %}
       <footer><a class="button button-primary" href="{% url 'costos' %}?anio={{ anio }}&amp;mes={{ mes_seleccionado }}">Abrir vista Mes</a></footer>

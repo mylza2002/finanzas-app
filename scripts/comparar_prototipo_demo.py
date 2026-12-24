@@ -6,6 +6,7 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 PROTOTYPE = ROOT / "referencia" / "prototipo_finanzas.html"
 VIEWS = ("resumen", "costos-mes", "costos-anio-dialogo", "ingresos")
+WIDTHS = (1280, 390)
 THEMES = ("claro", "oscuro")
 COLOR_SCHEME = {"claro": "light", "oscuro": "dark"}
 
@@ -27,6 +28,10 @@ def login(page, base_url: str, password: str, year: int, month: int) -> None:
 
 
 def app_state(page, view: str) -> None:
+    if view == "gasto-modal":
+        page.get_by_role("button", name="+ Gasto").click()
+        expect(page.locator("#quick-expense-dialog")).to_be_visible()
+        return
     if view == "resumen":
         return
     if view in ("costos-mes", "costos-anio-dialogo"):
@@ -52,6 +57,10 @@ def prototype_state(page, view: str, year: int, month: int) -> None:
     page.reload()
     page.locator("#yr").select_option(str(year))
     page.locator("#mes").select_option(str(month - 1))
+    if view == "gasto-modal":
+        page.locator("#fab").click()
+        expect(page.locator("#qa")).to_be_visible()
+        return
     index = {"resumen": 0, "costos-mes": 1, "costos-anio-dialogo": 1, "ingresos": 2}[view]
     page.locator(f'#nav button[data-n="{index}"]').click()
     if view == "costos-mes":
@@ -64,16 +73,34 @@ def prototype_state(page, view: str, year: int, month: int) -> None:
         expect(page.locator("#v .mo")).to_be_visible()
 
 
-def capture_pair(page, path: Path) -> None:
-    page.evaluate("window.scrollTo(0, 0)")
-    page.screenshot(path=str(path), full_page=True)
+def capture_pair(page, path: Path, width: int, view: str) -> None:
+    if width == 390:
+        selector = {
+            "resumen": ("#section-resumen", "#s0"),
+            "costos-mes": ("#section-costos", "#s1"),
+            "costos-anio-dialogo": ("#section-costos", "#s1"),
+            "ingresos": ("#section-ingresos", "#s2"),
+        }.get(view)
+        if selector:
+            target = selector[0] if page.locator(selector[0]).count() else selector[1]
+            page.evaluate(
+                "selector => document.querySelector(selector)?.scrollIntoView({block: 'start'})",
+                target,
+            )
+        else:
+            page.evaluate("window.scrollTo(0, 0)")
+        page.screenshot(path=str(path), full_page=False)
+    else:
+        page.evaluate("window.scrollTo(0, 0)")
+        page.screenshot(path=str(path), full_page=True)
 
 
 def comparison_html(folder: Path) -> None:
     rows = []
-    for theme in THEMES:
-        for view in VIEWS:
-            base = f"1280-{theme}-{view}"
+    for width in WIDTHS:
+        for theme in THEMES:
+            for view in (*VIEWS, "gasto-modal"):
+                base = f"{width}-{theme}-{view}"
             note = (
                 '<p class="intentional">Diferencia intencional: el prototipo conserva una fila '
                 '"Sin mes asignado" heredada de la importación; la app la omite y la registra como pendiente de '
@@ -82,11 +109,11 @@ def comparison_html(folder: Path) -> None:
                 else ""
             )
             rows.append(
-                f'<section><h2>{theme.title()} · {view}</h2>{note}'
+                f'<section><h2>{width} px · {theme.title()} · {view}</h2>{note}'
                 f'<figure><figcaption>App</figcaption>'
-                f'<img src="{base}-app.png" alt="App {theme} {view}"></figure>'
+                f'<img src="{base}-app.png" alt="App {width} px {theme} {view}"></figure>'
                 f'<figure><figcaption>Prototipo DEMO</figcaption>'
-                f'<img src="{base}-prototipo.png" alt="Prototipo DEMO {theme} {view}"></figure></section>'
+                f'<img src="{base}-prototipo.png" alt="Prototipo DEMO {width} px {theme} {view}"></figure></section>'
             )
     html = """<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Comparación Finanzas · Prototipo DEMO</title><style>
@@ -98,8 +125,8 @@ figure{display:inline-flex;vertical-align:top;flex-direction:column;width:calc(5
 figcaption{font-weight:700;margin:6px 0}
 img{width:100%;height:80vh;object-fit:contain;object-position:top;background:#ddd;border:1px solid #bbb}
 </style>
-<h1>App y prototipo DEMO · noviembre de 2026 · 1280 px</h1>
-<p>Ambos lados usan datos sintéticos. Cada vista y tema se captura en el mismo estado.</p>"""
+<h1>App y prototipo DEMO · noviembre de 2026</h1>
+<p>Ambos lados usan datos sintéticos. Vistas a 1280 px y 390 px, en temas claro y oscuro.</p>"""
     html += "\n".join(rows) + "</html>"
     (folder / "comparacion.html").write_text(html, encoding="utf-8")
 
@@ -116,22 +143,23 @@ def main() -> None:
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
-        for theme in THEMES:
-            for view in VIEWS:
-                context = browser.new_context(
-                    viewport={"width": 1280, "height": 900}, color_scheme=COLOR_SCHEME[theme]
-                )
-                context.add_init_script("localStorage.setItem('finanzas-theme', 'auto')")
-                app = context.new_page()
-                login(app, args.base_url, args.password, args.year, args.month)
-                app_state(app, view)
-                capture_pair(app, args.output / f"1280-{theme}-{view}-app.png")
+        for width in WIDTHS:
+            for theme in THEMES:
+                for view in (*VIEWS, "gasto-modal"):
+                    context = browser.new_context(
+                        viewport={"width": width, "height": 900}, color_scheme=COLOR_SCHEME[theme]
+                    )
+                    context.add_init_script("localStorage.setItem('finanzas-theme', 'auto')")
+                    app = context.new_page()
+                    login(app, args.base_url, args.password, args.year, args.month)
+                    app_state(app, view)
+                    capture_pair(app, args.output / f"{width}-{theme}-{view}-app.png", width, view)
 
-                prototype = context.new_page()
-                prototype_state(prototype, view, args.year, args.month)
-                capture_pair(prototype, args.output / f"1280-{theme}-{view}-prototipo.png")
-                context.close()
-                print(f"Capturado {theme}: {view}")
+                    prototype = context.new_page()
+                    prototype_state(prototype, view, args.year, args.month)
+                    capture_pair(prototype, args.output / f"{width}-{theme}-{view}-prototipo.png", width, view)
+                    context.close()
+                    print(f"Capturado {width}px {theme}: {view}")
         browser.close()
 
     comparison_html(args.output)

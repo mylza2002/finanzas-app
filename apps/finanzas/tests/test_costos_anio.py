@@ -58,7 +58,7 @@ class CostosAnioTests(TestCase):
             HTTP_HX_REQUEST="true",
         )
 
-        self.assertContains(response, "Mercado / Noviembre 2026")
+        self.assertContains(response, "Mercado · Noviembre 2026")
         self.assertContains(response, "$445.000")
         self.assertContains(response, "Plaza")
         self.assertContains(response, "Fruta")
