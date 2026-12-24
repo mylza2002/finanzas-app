@@ -34,6 +34,9 @@ class ItemPeriodo(models.Model):
     desde = models.DateField()
     hasta = models.DateField(null=True, blank=True)
     tipo = models.CharField(max_length=10, choices=Item.Tipo.choices, default=Item.Tipo.FIJO)
+    episodio_variable = models.OneToOneField(
+        "EpisodioVariable", null=True, blank=True, on_delete=models.PROTECT, related_name="periodo_efectivo"
+    )
 
     class Meta:
         ordering = ["desde"]
@@ -53,17 +56,13 @@ class ItemPeriodo(models.Model):
 
 
 class EpisodioVariable(models.Model):
-    """Una etapa variable histórica; sus límites son los del período asociado."""
+    """Identidad histórica de una etapa variable, incluso después de dejar de ser efectiva."""
 
-    periodo = models.OneToOneField(ItemPeriodo, on_delete=models.PROTECT, related_name="episodio_variable")
+    item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name="episodios_variables")
     creado_en = models.DateTimeField(auto_now_add=True)
 
-    @property
-    def item(self):
-        return self.periodo.item
-
     def __str__(self):
-        return f"{self.periodo.item} · variable · {self.periodo.desde:%Y-%m}"
+        return f"{self.item} · episodio variable {self.pk}"
 
 
 class BaseVariableMensual(models.Model):
@@ -79,6 +78,9 @@ class BaseVariableMensual(models.Model):
             models.CheckConstraint(condition=Q(monto__gte=0), name="ck_base_monto"),
         ]
         indexes = [models.Index(fields=["anio", "mes"])]
+
+    def __str__(self):
+        return f"Base {self.episodio} · {self.anio}-{self.mes:02d} · {self.monto}"
 
 
 class OperacionItem(models.Model):
@@ -103,6 +105,9 @@ class OperacionItem(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["usuario", "estado", "vence_en"])]
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} · {self.item} · {self.estado}"
 
 
 class CostoMensual(models.Model):

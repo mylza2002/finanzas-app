@@ -8,7 +8,6 @@ from django.db import migrations, models
 
 
 def migrar_tipos_y_episodios(apps, schema_editor):
-    Item = apps.get_model("finanzas", "Item")
     ItemPeriodo = apps.get_model("finanzas", "ItemPeriodo")
     Episodio = apps.get_model("finanzas", "EpisodioVariable")
     Movimiento = apps.get_model("finanzas", "Movimiento")
@@ -17,7 +16,8 @@ def migrar_tipos_y_episodios(apps, schema_editor):
         ItemPeriodo.objects.filter(pk=periodo.pk).update(tipo=periodo.item.tipo)
         if periodo.item.tipo != "variable":
             continue
-        episodio = Episodio.objects.create(periodo_id=periodo.pk)
+        episodio = Episodio.objects.create(item_id=periodo.item_id)
+        ItemPeriodo.objects.filter(pk=periodo.pk).update(episodio_variable_id=episodio.pk)
         movimientos = Movimiento.objects.filter(
             item_id=periodo.item_id,
             anio__gte=periodo.desde.year,
@@ -85,11 +85,11 @@ class Migration(migrations.Migration):
                 ),
                 ("creado_en", models.DateTimeField(auto_now_add=True)),
                 (
-                    "periodo",
-                    models.OneToOneField(
+                    "item",
+                    models.ForeignKey(
                         on_delete=django.db.models.deletion.PROTECT,
-                        related_name="episodio_variable",
-                        to="finanzas.itemperiodo",
+                        related_name="episodios_variables",
+                        to="finanzas.item",
                     ),
                 ),
             ],
@@ -102,6 +102,17 @@ class Migration(migrations.Migration):
                 null=True,
                 on_delete=django.db.models.deletion.PROTECT,
                 related_name="movimientos",
+                to="finanzas.episodiovariable",
+            ),
+        ),
+        migrations.AddField(
+            model_name="itemperiodo",
+            name="episodio_variable",
+            field=models.OneToOneField(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.PROTECT,
+                related_name="periodo_efectivo",
                 to="finanzas.episodiovariable",
             ),
         ),

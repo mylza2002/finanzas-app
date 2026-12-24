@@ -26,7 +26,7 @@ Implementado en `apps/finanzas/models.py` (fuente de verdad) y migraciones `0001
 ## Contrato aprobado para F3c (ADR 010)
 
 - `ItemPeriodo.tipo` será la fuente de verdad para cada mes. `Item.tipo` queda transitorio solo mientras se adaptan todas sus dependencias; después se elimina.
-- Cada período pertenece a un ítem y tiene intervalo inclusivo sin traslapes. Los tramos variables tendrán una identidad de episodio propia, consultable también después de cerrarse.
+- Cada período pertenece a un ítem y tiene intervalo inclusivo sin traslapes. `ItemPeriodo` variable apunta mediante referencia nullable OneToOne a un episodio. El episodio pertenece al ítem y se conserva aunque deje de ser efectivo; así sobreviven también conversiones repetidas en el mismo mes.
 - Las bases mensuales se relacionan con un episodio, son únicas por episodio/año/mes y contienen solo el monto base entero de una conversión. No son movimientos ni aparecen como compras.
 - Un movimiento de ítem tendrá relación nullable al episodio variable efectivo en que se registró. Adicional no lleva episodio. Los movimientos históricos actualmente fijos o fuera de un período siguen sin asociación y no se contabilizan por la migración.
 - `OperacionItem` guardará actor, ítem, clase de operación, ejecución, vencimiento, estado mínimo para revertir, versión para detectar cambios posteriores y estado de ejecución/reversión/expiración; no copiará el historial financiero completo.
