@@ -22,3 +22,14 @@ Implementado en `apps/finanzas/models.py` (fuente de verdad) y migraciones `0001
 - Los movimientos anulados se conservan con `anulado_en` y quedan fuera de resúmenes, pagos pendientes y conversiones. `restaurar_movimiento` permite recuperarlos desde la app solo durante 5 segundos; después un administrador puede restaurarlos limpiando `anulado_en`. No existe purga automática. El `client_uuid` de un registro anulado sigue ocupado y no se reutiliza.
 - `preparar_anio` solo copia `CostoMensual` de ítems fijos, nunca copia movimientos activos ni anulados.
 - Cualquier cambio: migración + actualización de esta tabla + ADR si altera una decisión.
+
+## Contrato aprobado para F3c (ADR 010)
+
+- `ItemPeriodo.tipo` será la fuente de verdad para cada mes. `Item.tipo` queda transitorio solo mientras se adaptan todas sus dependencias; después se elimina.
+- Cada período pertenece a un ítem y tiene intervalo inclusivo sin traslapes. Los tramos variables tendrán una identidad de episodio propia, consultable también después de cerrarse.
+- Las bases mensuales se relacionan con un episodio, son únicas por episodio/año/mes y contienen solo el monto base entero de una conversión. No son movimientos ni aparecen como compras.
+- Un movimiento de ítem tendrá relación nullable al episodio variable efectivo en que se registró. Adicional no lleva episodio. Los movimientos históricos actualmente fijos o fuera de un período siguen sin asociación y no se contabilizan por la migración.
+- `OperacionItem` guardará actor, ítem, clase de operación, ejecución, vencimiento, estado mínimo para revertir, versión para detectar cambios posteriores y estado de ejecución/reversión/expiración; no copiará el historial financiero completo.
+- Resolución de `(ítem, año, mes)`: el dominio obtiene como máximo un período activo; su tipo determina si se usa `CostoMensual` o la base del episodio más sus movimientos activos. Un mes inactivo no produce costo.
+- Restricciones e índices planificados: EXCLUDE de período por ítem, unicidad de base por episodio/año/mes, como máximo un episodio efectivo por ítem/mes, e índices de episodio por ítem/intervalo y movimientos por episodio/año/mes.
+- La migración copia el tipo global a cada período y crea episodios iniciales para períodos variables. Conserva identificadores, costos y pagos. La reversión abortará si los datos nuevos contienen tipos múltiples o asociaciones/bases que el esquema anterior no pueda representar.
