@@ -12,6 +12,12 @@
 | **F5 Offline** | Cola IndexedDB, `/api/v1/movimientos/sync/`, estados «pendiente / requiere revisión» | HU-04; pruebas Playwright offline; sin duplicados al reintentar |
 | **F6 Producción** | Despliegue, HTTPS, copias y restauración probada, Sentry, límite de login, exportación CSV/Excel | Lista de seguridad completa; restauración demostrada |
 
+## Estado de ejecución
+
+- F1, F2 (ruta B), F3a, F3b y F3-paridad (PR #7) están completadas y fusionadas en `main`.
+- F3c está implementada en `f3c-ciclo-vida-items`, con ADR 010 aprobado. El PR #8 está en borrador; falta resolver la diferencia del panel diferido documentada en `docs/08-calidad-pruebas.md`.
+- F3d y las fases posteriores aún no han comenzado.
+
 Antes de F6 se debe decidir y documentar la retención de movimientos anulados. Hoy se conservan sin purga automática; definir plazo, proceso de depuración y efecto sobre idempotencia/`client_uuid` antes de automatizar una eliminación.
 
 Dependencias: F1 → F2 → F3a → F3b → F3c → F3d → F4 → F5 → F6 (F4 puede empezar en paralelo al final de F3).

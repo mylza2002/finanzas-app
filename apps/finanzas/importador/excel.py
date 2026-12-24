@@ -6,9 +6,10 @@ from dataclasses import dataclass, field
 from django.db import transaction
 from openpyxl import load_workbook
 
-from ..models import CostoMensual, Ingreso, Item, ItemPeriodo, Movimiento
+from ..models import CostoMensual, Ingreso, Item, Movimiento
 from ..services.errores import ReglaDeNegocio
-from ..services.periodos import dia
+from ..services.movimientos import registrar_movimiento
+from ..services.periodos import crear_item, tipo_en
 
 MESES = [
     "Enero",
@@ -67,14 +68,17 @@ def importar(ruta, usuario, anio: int = 2026, dry_run: bool = False) -> Informe:
                 inf.avisos.append(f"Fila {r}: el nombre en Gastos difiere de Costo_mes ({nombre})")
             variable = str(cf.cell(r, 2).value or "").upper().startswith("=SUMIFS")
             red = gs.cell(r, 2).value
-            item = Item.objects.create(
-                usuario=usuario,
-                nombre=nombre,
-                orden=r,
-                tipo=Item.Tipo.VARIABLE if variable else Item.Tipo.FIJO,
+            tipo = Item.Tipo.VARIABLE if variable else Item.Tipo.FIJO
+            item = crear_item(
+                usuario,
+                nombre,
+                tipo,
+                anio,
+                1,
                 redondeado=int(red) if num(red) else 0,
             )
-            ItemPeriodo.objects.create(item=item, desde=dia(anio, 1))
+            item.orden = r
+            item.save(update_fields=["orden"])
             por_nombre[nombre.lower()] = item
             filas = []
             for m in range(1, 13):
@@ -108,11 +112,11 @@ def importar(ruta, usuario, anio: int = 2026, dry_run: bool = False) -> Informe:
             m, item = mes_de(a), por_nombre.get(str(b).strip().lower())
             if m is None:
                 inf.pendientes.append(("Gastos por mes", fila, "mes inválido", (a, b, monto)))
-            elif item is None or item.tipo != Item.Tipo.VARIABLE:
+            elif item is None or tipo_en(item, anio, m) != Item.Tipo.VARIABLE:
                 inf.pendientes.append(("Gastos por mes", fila, "ítem desconocido o no variable", (a, b, monto)))
             else:
-                Movimiento.objects.create(
-                    usuario=usuario, item=item, anio=anio, mes=m, monto=int(monto), descripcion="Importado del Excel"
+                registrar_movimiento(
+                    usuario, item=item, anio=anio, mes=m, monto=int(monto), descripcion="Importado del Excel"
                 )
                 inf.movimientos += 1
 

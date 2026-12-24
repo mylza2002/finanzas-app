@@ -29,7 +29,7 @@ class ShellTests(TestCase):
         self.assertEqual(response.content.count(b'aria-expanded="false"'), 2)
 
     def test_continua_registrando_no_aparece_con_datos(self):
-        Item.objects.create(usuario=self.usuario, nombre="Arriendo", tipo=Item.Tipo.FIJO)
+        Item.objects.create(usuario=self.usuario, nombre="Arriendo")
 
         response = self.client.get(reverse("inicio"))
 
@@ -225,7 +225,6 @@ class ShellTests(TestCase):
                 item = Item.objects.create(
                     usuario=self.usuario,
                     nombre=f"Ítem {indice}",
-                    tipo=Item.Tipo.FIJO,
                 )
                 ItemPeriodo.objects.create(item=item, desde="2020-01-01")
 

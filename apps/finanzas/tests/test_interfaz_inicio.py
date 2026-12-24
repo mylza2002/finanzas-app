@@ -5,6 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from ..models import CostoMensual, Ingreso, Item, ItemPeriodo, Movimiento
+from ..services.periodos import crear_item
 
 
 class InterfazInicioTests(TestCase):
@@ -57,8 +58,7 @@ class InterfazInicioTests(TestCase):
         )
         self.assertTrue(Movimiento.objects.filter(usuario=self.usuario, item=None, monto=12_000).exists())
 
-        variable = Item.objects.create(usuario=self.usuario, nombre="Mercado", tipo=Item.Tipo.VARIABLE)
-        ItemPeriodo.objects.create(item=variable, desde=date(2026, 1, 1))
+        variable = crear_item(self.usuario, "Mercado", Item.Tipo.VARIABLE, 2026, 1)
         self.client.post(
             reverse("registrar_gasto"),
             {**self.periodo, "item": variable.id, "descripcion": "Fruta", "monto": 30_000},
@@ -67,8 +67,7 @@ class InterfazInicioTests(TestCase):
 
     def test_no_expone_items_ni_permite_registro_de_otra_cuenta(self):
         otro = get_user_model().objects.create_user("mateo", password="Clave-de-prueba-123")
-        item = Item.objects.create(usuario=otro, nombre="Privado", tipo=Item.Tipo.VARIABLE)
-        ItemPeriodo.objects.create(item=item, desde=date(2026, 1, 1))
+        item = crear_item(otro, "Privado", Item.Tipo.VARIABLE, 2026, 1)
 
         respuesta = self.client.get(reverse("gastos"), self.periodo)
         self.assertNotContains(respuesta, "Privado")

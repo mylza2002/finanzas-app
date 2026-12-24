@@ -1,6 +1,6 @@
 # Finanzas
 
-App web instalable (PWA) para llevar ingresos, costos, pagos y gastos por mes y año. **Estado:** F2 ruta B, F3a y F3b completadas; F3-paridad/PR-B en desarrollo. La importación del Excel es opcional.
+App web instalable (PWA) para llevar ingresos, costos, pagos y gastos por mes y año. **Estado:** F1, F2 ruta B, F3a, F3b y F3-paridad (PR #7) completadas y fusionadas; F3c está en el PR #8, en borrador. No empezar F3d antes de aprobar su PR. La importación del Excel es opcional.
 
 ## Empezar
 ```powershell
@@ -23,6 +23,8 @@ docker compose up --build
 En otra terminal, crea la primera cuenta con `docker compose exec web python manage.py createsuperuser`. Abre <http://localhost:8000/accounts/login/>. `/salud/` responde `{"estado":"ok"}`. Para detener los servicios, usa `Ctrl+C`; `docker compose down` conserva los datos y `docker compose down -v` elimina el volumen local de PostgreSQL.
 
 Los estáticos se sirven con WhiteNoise. El login y el logout usan las vistas de autenticación de Django; cerrar sesión requiere POST y protección CSRF. El tema automático sigue la preferencia del sistema y permite elegir claro u oscuro. Después de ingresar, la ruta `/` muestra Resumen, Costos y pagos e Ingresos en una sola página; los selectores globales Año y Mes actualizan el periodo. Las secciones Costos, Costos Año e Ingresos también mantienen sus rutas profundas como fragmentos HTMX. Los datos creados quedan asociados a tu cuenta. Todos los valores se guardan como pesos enteros (COP).
+
+El tipo de cada ítem lo determina su período de actividad, no un tipo global. Las conversiones se aplican desde el mes seleccionado, preservan los meses anteriores y mantienen bases de conversión separadas de gastos reales. El detalle del modelo y las restricciones están en el ADR 010.
 
 `referencia/prototipo_finanzas.html` contiene el prototipo DEMO con datos sintéticos. En desarrollo, `cargar_demo` reproduce su SEED para capturas; omite intencionalmente la fila "Sin mes asignado", que es un residuo de importación y se trata en el informe de pendientes de `docs/07-migracion-excel.md`.
 

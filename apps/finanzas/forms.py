@@ -1,6 +1,7 @@
 from django import forms
 
 from .models import Ingreso, Item
+from .services.periodos import items_variables_activos
 
 
 class PeriodoForm(forms.Form):
@@ -30,9 +31,15 @@ class GastoForm(PeriodoForm):
     descripcion = forms.CharField(max_length=200, required=False, label="Descripción")
     monto = forms.IntegerField(min_value=1, label="Valor (COP)")
 
-    def __init__(self, *args, usuario, **kwargs):
+    def __init__(self, *args, usuario, anio=None, mes=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["item"].queryset = Item.objects.filter(usuario=usuario, tipo=Item.Tipo.VARIABLE)
+        datos = self.data if self.is_bound else self.initial
+        try:
+            anio = int(datos.get("anio", anio))
+            mes = int(datos.get("mes", mes))
+            self.fields["item"].queryset = items_variables_activos(usuario, anio, mes)
+        except (TypeError, ValueError):
+            self.fields["item"].queryset = Item.objects.none()
 
 
 class MovimientoEdicionForm(forms.Form):

@@ -31,7 +31,7 @@ class EdicionMovimientosTests(Base):
 
     def test_registro_rechaza_descripcion_larga_e_item_de_otro_usuario(self):
         otro = type(self.u).objects.create_user("otra", password="pw")
-        item_ajeno = Item.objects.create(usuario=otro, nombre="Privado", tipo=Item.Tipo.VARIABLE)
+        item_ajeno = Item.objects.create(usuario=otro, nombre="Privado")
 
         with self.assertRaises(ReglaDeNegocio):
             registrar_movimiento(self.u, anio=2026, mes=3, monto=100, descripcion="x" * 201)

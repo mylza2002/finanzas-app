@@ -204,6 +204,16 @@ th:first-child { position: sticky; left: 0; text-align: left; }
 .inactive-items { margin-top: 10px; }
 .inactive-items summary { cursor: pointer; font-weight: 600; }
 .inactive-items ul { margin: 8px 0 0; padding-left: 1.2rem; }
+.item-row-name { display: inline-flex; align-items: center; gap: 3px; }
+.item-row-actions { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; }
+.item-row-actions form { display: inline-flex; margin: 0; }
+.item-icon-button { min-width: 26px; min-height: 26px; padding: 0 4px; border: 1px solid var(--border); border-radius: 5px; color: var(--text); background: var(--surface); font-size: 15px; line-height: 1; }
+.item-icon-button:hover { border-color: var(--accent); color: var(--accent); }
+.inactive-item-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 10px 0; border-top: 1px solid var(--border); }
+.inactive-item-row p { margin: 3px 0 0; }
+.inactive-item-row form { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.inactive-item-row label { font-size: 12px; }
+.inactive-item-row select { min-width: 8rem; }
 .visually-hidden { position: absolute; top: 0; left: 0; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .card { padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); margin-bottom: 12px; }
 .auth-card { width: min(100%, 28rem); margin: 4vh auto; }
@@ -243,4 +253,6 @@ select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   .quick-item-add { align-items: stretch; }
   .quick-item-add > select:first-of-type { max-width: none; }
   .quick-item-add > input[name="nombre"] { min-width: 0; }
+  .inactive-item-row { align-items: stretch; flex-direction: column; }
+  .inactive-item-row form { justify-content: flex-start; }
 }

@@ -1,0 +1,20 @@
+<details class="inactive-items">
+  <summary>Ítems inactivos en {{ mes_nombre }} {{ anio }} ({{ items_inactivos|length }})</summary>
+  {% for item in items_inactivos %}
+    <article class="inactive-item-row">
+      <div><strong>{{ item.nombre }}</strong> · {{ item.tipo_sugerido_display }}
+        <p class="muted">Períodos: {% for periodo in item.periodos.all %}{{ periodo.desde|date:"F Y" }}{% if periodo.hasta %}–{{ periodo.hasta|date:"F Y" }}{% else %}–actualidad{% endif %}{% if not forloop.last %}; {% endif %}{% empty %}Sin períodos previos{% endfor %}</p>
+      </div>
+      <form method="post" action="{% url 'operar_item' item.id anio mes 'activar' %}">
+        {% csrf_token %}<input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="mes" value="{{ mes }}">
+        {% if vista_anual %}<input type="hidden" name="vista" value="anio">{% endif %}
+        <label for="tipo-activar-{{ item.id }}">Activar desde {{ mes_nombre }} {{ anio }}</label>
+        <select id="tipo-activar-{{ item.id }}" name="tipo_activacion">
+          <option value="{{ item.tipo_sugerido }}" selected>{{ item.tipo_sugerido_display }} (último tipo)</option>
+          <option value="{% if item.tipo_sugerido == 'fijo' %}variable{% else %}fijo{% endif %}">{% if item.tipo_sugerido == 'fijo' %}Variable{% else %}Fijo{% endif %}</option>
+        </select>
+        <button class="button button-secondary" type="submit">↺ Activar</button>
+      </form>
+    </article>
+  {% empty %}<p class="muted">No hay ítems inactivos en este mes.</p>{% endfor %}
+</details>

@@ -14,9 +14,9 @@ class Item(models.Model):
 
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="items")
     nombre = models.CharField(max_length=120)
-    tipo = models.CharField(max_length=10, choices=Tipo.choices, default=Tipo.FIJO)
     redondeado = models.BigIntegerField(default=0, help_text='Columna "Valores redondeados" del Excel')
     orden = models.PositiveIntegerField(default=0)
+    version = models.PositiveBigIntegerField(default=0, help_text="Versión de coordinación para operaciones de dominio")
 
     class Meta:
         ordering = ["orden", "id"]
@@ -32,13 +32,24 @@ class ItemPeriodo(models.Model):
     item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="periodos")
     desde = models.DateField()
     hasta = models.DateField(null=True, blank=True)
+    tipo = models.CharField(max_length=10, choices=Item.Tipo.choices, default=Item.Tipo.FIJO)
+    episodio_variable = models.OneToOneField(
+        "EpisodioVariable", null=True, blank=True, on_delete=models.PROTECT, related_name="periodo_efectivo"
+    )
 
     class Meta:
         ordering = ["desde"]
         constraints = [
             models.CheckConstraint(
                 condition=Q(hasta__isnull=True) | Q(hasta__gte=F("desde")), name="ck_periodo_hasta_ge_desde"
-            )
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(tipo=Item.Tipo.FIJO, episodio_variable__isnull=True)
+                    | Q(tipo=Item.Tipo.VARIABLE, episodio_variable__isnull=False)
+                ),
+                name="ck_periodo_tipo_episodio",
+            ),
         ]
         # En PostgreSQL se añade además una restricción EXCLUDE contra traslapes (migración 0002).
 
@@ -48,6 +59,61 @@ class ItemPeriodo(models.Model):
             if self.hasta
             else f"{self.item} · {self.desde:%Y-%m} en adelante"
         )
+
+
+class EpisodioVariable(models.Model):
+    """Identidad histórica de una etapa variable, incluso después de dejar de ser efectiva."""
+
+    item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name="episodios_variables")
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.item} · episodio variable {self.pk}"
+
+
+class BaseVariableMensual(models.Model):
+    episodio = models.ForeignKey(EpisodioVariable, on_delete=models.PROTECT, related_name="bases")
+    anio = models.PositiveSmallIntegerField()
+    mes = models.PositiveSmallIntegerField()
+    monto = models.BigIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["episodio", "anio", "mes"], name="uq_base_episodio_anio_mes"),
+            models.CheckConstraint(condition=Q(mes__gte=1, mes__lte=12), name="ck_base_mes"),
+            models.CheckConstraint(condition=Q(monto__gte=0), name="ck_base_monto"),
+        ]
+        indexes = [models.Index(fields=["anio", "mes"])]
+
+    def __str__(self):
+        return f"Base {self.episodio} · {self.anio}-{self.mes:02d} · {self.monto}"
+
+
+class OperacionItem(models.Model):
+    class Estado(models.TextChoices):
+        EJECUTADA = "ejecutada", "Ejecutada"
+        REVERTIDA = "revertida", "Revertida"
+        EXPIRADA = "expirada", "Expirada"
+
+    class Tipo(models.TextChoices):
+        ARCHIVAR = "archivar", "Archivar"
+        ACTIVAR = "activar", "Activar"
+        CONVERTIR = "convertir", "Convertir"
+
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="operaciones_items")
+    item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name="operaciones")
+    tipo = models.CharField(max_length=12, choices=Tipo.choices)
+    creada_en = models.DateTimeField(auto_now_add=True)
+    vence_en = models.DateTimeField()
+    estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.EJECUTADA)
+    version_resultante = models.PositiveBigIntegerField()
+    estado_previo = models.JSONField()
+
+    class Meta:
+        indexes = [models.Index(fields=["usuario", "estado", "vence_en"])]
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} · {self.item} · {self.estado}"
 
 
 class CostoMensual(models.Model):
@@ -77,6 +143,9 @@ class Movimiento(models.Model):
 
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="movimientos")
     item = models.ForeignKey(Item, null=True, blank=True, on_delete=models.PROTECT, related_name="movimientos")
+    episodio_variable = models.ForeignKey(
+        EpisodioVariable, null=True, blank=True, on_delete=models.PROTECT, related_name="movimientos"
+    )
     anio = models.PositiveSmallIntegerField()
     mes = models.PositiveSmallIntegerField()
     descripcion = models.CharField(max_length=200, blank=True)

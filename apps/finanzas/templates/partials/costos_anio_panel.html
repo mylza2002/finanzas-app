@@ -31,12 +31,28 @@
         <tbody>
           {% for fila in filas %}
             <tr>
-              <th scope="row">{{ fila.item.nombre }} <small class="muted">{{ fila.item.get_tipo_display }}</small></th>
+              <th scope="row">
+                {{ fila.item.nombre }} <small class="muted">{{ fila.tipo_display }}</small>
+                {% if fila.linea_seleccionada %}
+                  <div class="item-row-actions">
+                    {% with impacto=impactos_archivo|get_item:fila.item.id %}
+                    <form method="post" action="{% url 'operar_item' fila.item.id anio mes_seleccionado 'archivar' %}" onsubmit="return confirm('Archivar {{ fila.item.nombre }} después de {{ mes_nombre }} {{ anio }}. {% if impacto.costos or impacto.movimientos %}Quedarán inactivos {{ impacto.costos }} costos ({{ impacto.pagos }} pagados) y {{ impacto.movimientos }} gastos futuros; se conservan.{% else %}No hay costos ni gastos futuros en el período.{% endif %} ¿Continuar?')">
+                      {% csrf_token %}<input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="mes" value="{{ mes_seleccionado }}"><input type="hidden" name="vista" value="anio">
+                      <button class="item-icon-button" type="submit" aria-label="Archivar {{ fila.item.nombre }} después de {{ mes_nombre }} {{ anio }}" title="Archivar desde el mes siguiente">⊖</button>
+                    </form>
+                    {% endwith %}
+                    <form method="post" action="{% url 'operar_item' fila.item.id anio mes_seleccionado 'convertir' %}" onsubmit="return confirm('Cambiar {{ fila.item.nombre }} a {% if fila.linea_seleccionada.tipo == 'fijo' %}variable{% else %}fijo{% endif %} desde {{ mes_nombre }} {{ anio }} inclusive. ¿Continuar?')">
+                      {% csrf_token %}<input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="mes" value="{{ mes_seleccionado }}"><input type="hidden" name="vista" value="anio">
+                      <button class="item-icon-button" type="submit" aria-label="Cambiar tipo de {{ fila.item.nombre }} desde {{ mes_nombre }} {{ anio }}" title="Cambiar fijo o variable">⇄</button>
+                    </form>
+                  </div>
+                {% endif %}
+              </th>
               <td><strong>{{ fila.total|cop }}</strong></td>
               {% for celda in fila.celdas %}
                 <td class="{% if forloop.counter == mes_seleccionado %}month-selected{% endif %}">
                   {% if celda %}
-                    {% if fila.item.tipo == "fijo" %}
+                    {% if celda.tipo == "fijo" %}
                       <form class="year-cost-form" method="post" action="{% url 'fijar_costo' fila.item.id anio forloop.counter %}">
                         {% csrf_token %}<input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="mes" value="{{ forloop.counter }}">
                         <label class="visually-hidden" for="year-cost-{{ fila.item.id }}-{{ forloop.counter }}">Costo de {{ fila.item.nombre }} en {{ forloop.counter }}</label>
@@ -73,6 +89,7 @@
     </div>
     <p class="muted year-grid-legend">· Pendiente · ✓ Pagado · — Ítem inactivo en ese mes</p>
   </section>
+  {% include "partials/items_inactivos.html" %}
 
   <dialog class="month-dialog" role="dialog" aria-modal="true" aria-labelledby="month-dialog-title"
           data-reusable-dialog data-open-on-load="{% if request.GET.popup %}true{% else %}false{% endif %}"
@@ -88,7 +105,7 @@
       </header>
       <p>Total del mes: <strong>{% if linea_popup %}{{ linea_popup.costo|cop }}{% elif item_popup == "adicional" %}{{ resumen_detalle.adicionales|cop }}{% else %}$0{% endif %}</strong></p>
       {% if item_popup == "adicional" %}{% include "partials/movimientos_detalle.html" with movimientos=movimientos_popup %}
-      {% elif linea_popup and linea_popup.item.tipo == "variable" %}{% include "partials/movimientos_detalle.html" with movimientos=movimientos_popup item_id=linea_popup.item.id %}{% endif %}
+      {% elif linea_popup and linea_popup.tipo == "variable" %}{% include "partials/movimientos_detalle.html" with movimientos=movimientos_popup item_id=linea_popup.item.id %}{% endif %}
       <footer><a class="button button-primary" href="{% url 'costos' %}?anio={{ anio }}&amp;mes={{ mes_seleccionado }}">Abrir vista Mes</a></footer>
     </div>
   </dialog>
