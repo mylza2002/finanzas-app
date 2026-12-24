@@ -16,5 +16,3 @@ staticfiles/
 .python312/
 .pgdata-f1/
 .pg-f1.log
-# El PDF de referencia contiene valores y categorías del libro financiero original.
-referencia/Finanzas_prototipo_y_notas_de_desarrollo.pdf

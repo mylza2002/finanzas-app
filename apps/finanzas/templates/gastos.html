@@ -2,9 +2,7 @@
 {% load finanzas %}
 {% block title %}Gastos · Finanzas{% endblock %}
 {% block content %}
-  <div class="page-heading"><div><p class="eyebrow">GASTOS</p><h1>{{ mes }}/{{ anio }}</h1></div>
-    <form class="period-picker" method="get"><label>Año <input type="number" name="anio" min="1900" max="9999" value="{{ anio }}"></label><label>Mes <input type="number" name="mes" min="1" max="12" value="{{ mes }}"></label><button class="button button-secondary">Ver</button></form>
-  </div>
+  <div class="page-heading"><div><p class="eyebrow">GASTOS</p><h1>{{ mes_nombre }} {{ anio }}</h1></div></div>
   <div class="two-column">
     <section class="card"><h2>Gastos del mes</h2>
       {% if movimientos %}<ul class="record-list">{% for movimiento in movimientos %}<li><span><strong>{{ movimiento.descripcion|default:movimiento.item|default:"Adicional" }}</strong><small>{{ movimiento.item|default:"Adicional" }}</small></span><strong>{{ movimiento.monto|cop }}</strong></li>{% endfor %}</ul>

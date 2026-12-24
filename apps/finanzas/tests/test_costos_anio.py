@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from ..models import CostoMensual
 from ..services.costos import fijar_costo, marcar_pago
+from ..services.movimientos import registrar_movimiento
 from ..services.periodos import archivar, crear_item
 from ..views import costos_anio
 
@@ -33,9 +34,34 @@ class CostosAnioTests(TestCase):
         self.assertContains(response, "Internet")
         self.assertContains(response, "Mayo 2026")
         self.assertContains(response, "month-dialog")
-        self.assertContains(response, 'href="?anio=2026&amp;mes=4"')
-        self.assertContains(response, 'href="?anio=2026&amp;mes=6"')
+        self.assertContains(response, 'href="/costos/anio/?anio=2026&amp;mes=4&amp;popup=1"')
+        self.assertContains(response, 'href="/costos/anio/?anio=2026&amp;mes=6&amp;popup=1"')
         self.assertEqual(response.content.count(b'class="month-selected"'), 11)
+
+    def test_enlaces_del_dialogo_anual_conservan_la_ruta_profunda(self):
+        response = self.client.get(
+            reverse("costos_anio"),
+            {"anio": 2026, "mes": 11},
+            HTTP_HX_REQUEST="true",
+        )
+
+        self.assertContains(response, 'hx-get="/costos/anio/?anio=2026&amp;mes=12&amp;popup=1"')
+
+    def test_dialogo_anual_muestra_el_item_variable_y_sus_movimientos(self):
+        variable = crear_item(self.usuario, "Mercado", "variable", 2026, 1)
+        registrar_movimiento(self.usuario, anio=2026, mes=11, item=variable, monto=250_000, descripcion="Plaza")
+        registrar_movimiento(self.usuario, anio=2026, mes=11, item=variable, monto=195_000, descripcion="Fruta")
+
+        response = self.client.get(
+            reverse("costos_anio"),
+            {"anio": 2026, "mes": 11, "popup": 1, "item": variable.id},
+            HTTP_HX_REQUEST="true",
+        )
+
+        self.assertContains(response, "Mercado · Noviembre 2026")
+        self.assertContains(response, "$445.000")
+        self.assertContains(response, "Plaza")
+        self.assertContains(response, "Fruta")
 
     def test_get_anual_no_escribe_y_preparar_requiere_post(self):
         item = crear_item(self.usuario, "Internet", "fijo", 2025, 5)

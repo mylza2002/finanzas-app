@@ -1,0 +1,47 @@
+{% load finanzas %}
+<div id="income-panel">
+  <div class="page-heading"><div><p class="eyebrow">INGRESOS</p><h1>{{ mes_nombre }} {{ anio }}</h1></div></div>
+  <section class="card income-year-card">
+    <strong>Disponible del año:</strong> {{ total_ingresos_anio|cop }}
+    <p class="muted">Sueldo: {{ totales_categoria_anio.sueldo|cop }} · Adicional: {{ totales_categoria_anio.adicional|cop }} · Descuento: {{ totales_categoria_anio.descuento|cop }}</p>
+    <small>Disponible = sueldo + adicionales − descuentos</small>
+  </section>
+
+  <div class="income-months">
+    {% for periodo in meses_ingresos %}
+      <details class="card income-month" {% if periodo.mes == mes %}open{% endif %}>
+        <summary class="income-month-summary">
+          <strong>{{ periodo.nombre }}</strong>
+          <span class="income-month-total">
+            {% for categoria, total, registros, codigo in periodo.categorias %}{% if total %}<small>{{ categoria }} {{ total|cop }} · </small>{% endif %}{% endfor %}
+            <strong>{{ periodo.resumen.ingresos|cop }}</strong>
+          </span>
+        </summary>
+        <div class="income-month-content">
+          <div class="income-month-balance">
+            <span>Disponible <strong>{{ periodo.resumen.ingresos|cop }}</strong></span>
+            <span>Gastado <strong>{{ periodo.resumen.gastado|cop }}</strong></span>
+            <span>Saldo actual <strong class="{% if periodo.resumen.saldo_actual >= 0 %}positive{% else %}negative{% endif %}">{{ periodo.resumen.saldo_actual|cop }}</strong></span>
+          </div>
+          {% for categoria, total, registros, codigo in periodo.categorias %}
+            <details class="income-category">
+              <summary><span>{{ categoria }} <small>({{ registros|length }})</small></span><strong>{% if codigo == "descuento" %}−{% endif %}{{ total|cop }}</strong></summary>
+              {% for ingreso in registros %}
+                <div class="income-record"><span>{{ ingreso.descripcion|default:"Sin descripción" }}</span><strong>{% if codigo == "descuento" %}−{% endif %}{{ ingreso.monto|cop }}</strong></div>
+              {% empty %}<p class="muted income-empty">Aún no hay registros</p>{% endfor %}
+              {% if periodo.mes == mes %}
+                <form class="income-quick-add" method="post" action="{% url 'ingresos' %}?anio={{ anio }}&amp;mes={{ mes }}">
+                  {% csrf_token %}<input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="mes" value="{{ mes }}"><input type="hidden" name="categoria" value="{{ codigo }}">
+                  <label class="visually-hidden" for="income-description-{{ codigo }}">Descripción de {{ categoria }}</label><input id="income-description-{{ codigo }}" name="descripcion" maxlength="200" placeholder="+ descripción">
+                  <label class="visually-hidden" for="income-amount-{{ codigo }}">Valor de {{ categoria }} (COP)</label><input id="income-amount-{{ codigo }}" type="number" name="monto" min="1" step="1" placeholder="valor" required>
+                  <button class="button button-primary" type="submit" aria-label="Agregar {{ categoria }}">+</button>
+                </form>
+                {% if form.errors %}<div class="form-error" role="alert">{{ form.non_field_errors }}{% for field in form %}{{ field.errors }}{% endfor %}</div>{% endif %}
+              {% endif %}
+            </details>
+          {% endfor %}
+        </div>
+      </details>
+    {% endfor %}
+  </div>
+</div>

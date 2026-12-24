@@ -1,0 +1,86 @@
+{% load finanzas %}
+<div id="cost-month-panel">
+    <nav class="cost-view-switch" role="group" aria-label="Vista de Costos y pagos">
+      <span class="button button-primary" aria-current="page">Mes</span>
+      <a class="button button-secondary" href="{% url 'costos_anio' %}?anio={{ anio }}&amp;mes={{ mes }}" hx-get="{% url 'costos_anio' %}?anio={{ anio }}&amp;mes={{ mes }}" hx-select="#cost-year-panel" hx-target="#section-costos-content" hx-swap="innerHTML">Año</a>
+    </nav>
+  <div class="page-heading">
+    <div><p class="eyebrow">COSTOS Y PAGOS · MES</p><h1>{{ mes_nombre }} {{ anio }}</h1></div>
+  </div>
+
+  {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+  {% if movimiento_para_deshacer %}
+    <section id="aviso-deshacer" class="undo-notice" role="status">
+      Gasto eliminado. Puedes deshacer durante <span>{{ deshacer_segundos }}</span> s.
+      <form method="post" action="{% url 'deshacer_movimiento' movimiento_para_deshacer.id %}?anio={{ anio }}&amp;mes={{ mes }}">
+        {% csrf_token %}<input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="mes" value="{{ mes }}">
+        <button class="button button-secondary" type="submit">Deshacer</button>
+      </form>
+    </section>
+    <script>window.setTimeout(() => document.getElementById("aviso-deshacer")?.remove(), {{ deshacer_segundos }} * 1000);</script>
+  {% endif %}
+
+  <section class="card cost-month-card">
+    <div class="table-wrap"><table class="cost-table">
+        <thead><tr><th scope="col">Ítem</th><th scope="col">Costo</th><th scope="col">Pago</th></tr></thead>
+        <tbody>
+          {% for linea in lineas %}
+            <tr>
+              <th scope="row">
+                {% if linea.item.tipo == "variable" %}
+                  <details class="item-detail">
+                    <summary>{{ linea.item.nombre }} <span class="muted">· {{ movimientos_por_item|get_item:linea.item.id|length }} gastos</span></summary>
+                    {% include "partials/movimientos_detalle.html" with movimientos=movimientos_por_item|get_item:linea.item.id item_id=linea.item.id %}
+                  </details>
+                {% else %}{{ linea.item.nombre }}{% endif %}
+              </th>
+              <td>
+                {% if linea.item.tipo == "fijo" %}
+                  <form class="inline-form" method="post" action="{% url 'fijar_costo' linea.item.id anio mes %}">
+                    {% csrf_token %}<label class="visually-hidden" for="costo-{{ linea.item.id }}">Costo mensual de {{ linea.item.nombre }} (COP)</label>
+                    <input id="costo-{{ linea.item.id }}" type="number" name="monto" min="0" step="1" value="{% if costo_error_item == linea.item.id %}{{ costo_form.monto.value|default:'' }}{% else %}{{ linea.costo }}{% endif %}" required>
+                    <button class="button button-secondary" type="submit">Guardar costo</button>
+                    {% if costo_error_item == linea.item.id %}<span class="form-error">{{ costo_form.errors }}</span>{% endif %}
+                  </form>
+                {% else %}<strong>{{ linea.costo|cop }}</strong>{% endif %}
+              </td>
+              <td>
+                <form method="post" action="{% url 'marcar_pago' linea.item.id anio mes %}">
+                  {% csrf_token %}
+                  {% if linea.pagado %}<input type="hidden" name="pagado" value="false"><button class="button button-paid" type="submit" aria-label="Marcar {{ linea.item.nombre }} como pendiente">✓ Pagado</button>
+                  {% else %}<input type="hidden" name="pagado" value="true"><button class="button button-secondary" type="submit">Marcar pagado</button>{% endif %}
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+          <tr class="additional-row"><th scope="row"><details class="item-detail"><summary>Adicional <small>… extra</small></summary>{% include "partials/movimientos_detalle.html" with movimientos=movimientos_adicionales %}</details></th><td><strong>{{ resumen.adicionales|cop }}</strong></td><td class="muted">—</td></tr>
+          {% if not lineas %}<tr><td colspan="3" class="muted">Aún no tienes ítems</td></tr>{% endif %}
+        </tbody>
+        <tfoot class="cost-totals">
+          <tr class="total-row"><th scope="row">Total</th><td><strong>{{ resumen.total|cop }}</strong></td><td></td></tr>
+          <tr><th scope="row">Pagado</th><td>{{ resumen.pagado|cop }}</td><td></td></tr>
+          <tr><th scope="row">Pendiente por pagar</th><td>{{ resumen.pendiente|cop }}</td><td></td></tr>
+          <tr><th scope="row">Adicionales</th><td>{{ resumen.adicionales|cop }}</td><td></td></tr>
+          <tr class="total-row"><th scope="row">Total + adicionales</th><td><strong>{{ resumen.total|add:resumen.adicionales|cop }}</strong></td><td></td></tr>
+          <tr><th scope="row">Disponible (ingresos)</th><td>{{ resumen.ingresos|cop }}</td><td></td></tr>
+          <tr class="total-row {% if resumen.saldo_actual >= 0 %}balance-positive{% else %}balance-negative{% endif %}"><th scope="row">Saldo actual (lo que tienes hoy)</th><td><strong>{{ resumen.saldo_actual|cop }}</strong></td><td></td></tr>
+          <tr><th scope="row">Saldo si pagas lo pendiente</th><td>{{ resumen.saldo_proyectado|cop }}</td><td></td></tr>
+        </tfoot>
+      </table></div>
+  <form class="quick-item-add" x-data="{ modo: 'nuevo' }" method="post" action="{% url 'crear_item' %}?anio={{ anio }}&amp;mes={{ mes }}">
+    {% csrf_token %}<input type="hidden" name="origen" value="pagina_unica"><input type="hidden" name="tipo_selector" value="checkbox"><input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="mes" value="{{ mes }}">
+    {% if form.errors %}<div class="form-error" role="alert">{{ form.non_field_errors }}{% for field in form %}{{ field.errors }}{% endfor %}</div>{% endif %}
+    <label class="visually-hidden" for="item-mode">Tipo de acción</label>
+    <select id="item-mode" name="modo" x-model="modo">
+      <option value="nuevo">+ Ítem nuevo</option><option value="activar">↺ Activar…</option>
+    </select>
+    <label class="visually-hidden" for="id_nombre">Nombre del ítem nuevo</label>
+    <input id="id_nombre" name="nombre" maxlength="120" placeholder="Nombre" value="{{ request.POST.nombre|default:'' }}" x-show="modo === 'nuevo'" :required="modo === 'nuevo'">
+    <label class="variable-choice" x-show="modo === 'nuevo'"><input type="checkbox" name="variable" value="1"> variable</label>
+    <label class="visually-hidden" for="item-to-activate">Ítem para activar</label>
+    <select id="item-to-activate" name="item_id" x-show="modo === 'activar'" :required="modo === 'activar'">
+      {% for item in items_inactivos %}<option value="{{ item.id }}">{{ item.nombre }}</option>{% empty %}<option value="" disabled selected>No hay ítems para activar</option>{% endfor %}
+    </select>
+    <button class="button button-primary" type="submit">Agregar ítem</button>
+  </form>
+  </div>

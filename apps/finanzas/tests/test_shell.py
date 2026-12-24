@@ -4,7 +4,9 @@ from django.test import Client, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from apps.finanzas.models import Item, ItemPeriodo
+from apps.finanzas.models import Ingreso, Item, ItemPeriodo, Movimiento
+from apps.finanzas.services.costos import fijar_costo
+from apps.finanzas.services.periodos import crear_item
 
 
 class ShellTests(TestCase):
@@ -33,6 +35,91 @@ class ShellTests(TestCase):
 
         self.assertNotContains(response, "Continúa registrando")
 
+    def test_dialogo_gasto_tiene_modal_campos_etiquetas_y_mes_actual(self):
+        response = self.client.get(reverse("inicio"), {"anio": 2026, "mes": 11})
+
+        self.assertContains(response, 'id="quick-expense-dialog"')
+        self.assertContains(response, 'aria-modal="true"')
+        self.assertContains(response, 'data-dialog-open="quick-expense-dialog"')
+        self.assertContains(response, "Valor (COP)")
+        self.assertContains(response, "Destino")
+        self.assertContains(response, "Descripción")
+        self.assertContains(response, "Mes: <strong>Noviembre 2026</strong>")
+        self.assertContains(response, "Cancelar")
+        self.assertContains(response, "Guardar gasto")
+
+    def test_registro_rapido_guarda_gasto_y_vuelve_a_resumen(self):
+        response = self.client.post(
+            reverse("registrar_gasto"),
+            {"anio": 2026, "mes": 11, "origen": "pagina_unica", "item": "", "descripcion": "Café demo", "monto": 8_000},
+        )
+
+        self.assertRedirects(response, "/?anio=2026&mes=11")
+        gasto = Movimiento.objects.get(usuario=self.usuario)
+        self.assertEqual((gasto.anio, gasto.mes, gasto.monto, gasto.descripcion), (2026, 11, 8_000, "Café demo"))
+
+    def test_resumen_aplica_clase_de_saldo_segun_signo(self):
+        Ingreso.objects.create(
+            usuario=self.usuario,
+            anio=2026,
+            mes=11,
+            categoria=Ingreso.Categoria.SUELDO,
+            monto=100,
+        )
+        positivo = self.client.get(reverse("inicio"), {"anio": 2026, "mes": 11})
+        self.assertContains(positivo, "balance-positive")
+
+        Movimiento.objects.create(usuario=self.usuario, anio=2026, mes=11, monto=200, descripcion="Gasto demo")
+        negativo = self.client.get(reverse("inicio"), {"anio": 2026, "mes": 11})
+        self.assertContains(negativo, "balance-negative")
+
+    def test_resumen_incluye_por_pagar_mayores_costos_y_tabla_anual(self):
+        item = crear_item(self.usuario, "Arriendo demo", Item.Tipo.FIJO, 2026, 11)
+        fijar_costo(item, 2026, 11, 900_000)
+        Ingreso.objects.create(
+            usuario=self.usuario,
+            anio=2026,
+            mes=11,
+            categoria=Ingreso.Categoria.SUELDO,
+            monto=6_200_000,
+        )
+
+        response = self.client.get(reverse("inicio"), {"anio": 2026, "mes": 11})
+
+        self.assertContains(response, "Por pagar en Noviembre")
+        self.assertContains(response, "Mayores costos de Noviembre")
+        self.assertContains(response, "Diciembre")
+        self.assertContains(response, "$900.000")
+        self.assertContains(response, 'name="pagado" value="true"')
+
+    def test_ingresos_muestra_los_doce_acordeones_y_abre_mes_seleccionado(self):
+        response = self.client.get(reverse("ingresos"), {"anio": 2026, "mes": 11})
+        contenido = response.content.decode()
+
+        self.assertEqual(contenido.count('class="card income-month"'), 12)
+        self.assertIn('<strong>Noviembre</strong>', contenido)
+        self.assertIn('<strong>Diciembre</strong>', contenido)
+        self.assertEqual(contenido.count('class="card income-month" open'), 1)
+
+    def test_alta_rapida_de_ingreso_en_categoria_y_mes_global(self):
+        response = self.client.post(
+            reverse("ingresos"),
+            {
+                "anio": 2026,
+                "mes": 11,
+                "categoria": Ingreso.Categoria.ADICIONAL,
+                "descripcion": "Prima demo",
+                "monto": 700_000,
+            },
+        )
+
+        self.assertRedirects(response, "/ingresos/?anio=2026&mes=11")
+        ingreso = Ingreso.objects.get(usuario=self.usuario)
+        self.assertEqual(
+            (ingreso.anio, ingreso.mes, ingreso.categoria, ingreso.descripcion, ingreso.monto),
+            (2026, 11, Ingreso.Categoria.ADICIONAL, "Prima demo", 700_000),
+        )
+
     def test_htmx_y_alpine_se_cargan_desde_static_local_sin_cdn(self):
         response = self.client.get(reverse("inicio"))
 
@@ -48,23 +135,55 @@ class ShellTests(TestCase):
                 self.assertNotContains(response, "cdn.")
                 self.assertNotContains(response, "unpkg.com")
 
-    def test_respuestas_completas_y_htmx_varian_por_header_y_son_pagina_completa(self):
-        for ruta in (reverse("inicio"), reverse("costos"), reverse("costos_anio"), reverse("ingresos")):
+    def test_respuestas_htmx_son_fragmentos_y_navegacion_normal_pagina_completa(self):
+        fragmentos = {
+            reverse("costos"): b'id="cost-month-panel"',
+            reverse("costos_anio"): b'id="cost-year-panel"',
+            reverse("ingresos"): b'id="income-panel"',
+        }
+        for ruta in (reverse("inicio"), *fragmentos):
             for es_htmx in (False, True):
                 with self.subTest(ruta=ruta, es_htmx=es_htmx):
                     headers = {"HTTP_HX_REQUEST": "true"} if es_htmx else {}
                     response = self.client.get(ruta, {"anio": 2026, "mes": 11}, **headers)
                     self.assertEqual(response.status_code, 200)
                     self.assertIn("hx-request", response.headers.get("Vary", "").lower())
-                    self.assertContains(response, "<!doctype html>")
+                    if es_htmx and ruta != reverse("inicio"):
+                        self.assertNotContains(response, "<!doctype html>")
+                        self.assertIn(fragmentos[ruta], response.content)
+                    else:
+                        self.assertContains(response, "<!doctype html>")
+
+    def test_selectores_globales_son_los_unicos_selectores_de_periodo(self):
+        response = self.client.get(reverse("inicio"))
+
+        self.assertContains(response, 'id="global-anio"')
+        self.assertContains(response, 'id="global-mes"')
+        for ruta in (reverse("costos"), reverse("costos_anio"), reverse("ingresos"), reverse("gastos")):
+            with self.subTest(ruta=ruta):
+                response = self.client.get(ruta, {"anio": 2026, "mes": 11})
+                self.assertNotContains(response, 'class="period-picker"')
+                self.assertNotContains(response, ">Ver</button>")
+
+    def test_seccion_htmx_omite_shell_y_reduce_kilobytes(self):
+        query = {"anio": 2026, "mes": 11}
+        pagina = self.client.get(reverse("costos"), query)
+        with CaptureQueriesContext(connection) as consultas:
+            fragmento = self.client.get(reverse("costos"), query, HTTP_HX_REQUEST="true")
+
+        self.assertEqual(fragmento.status_code, 200)
+        self.assertIn(b'id="cost-month-panel"', fragmento.content)
+        self.assertNotIn(b"<!doctype html>", fragmento.content.lower())
+        self.assertLess(len(fragmento.content), len(pagina.content))
+        self.assertGreater(len(consultas), 0)
 
     def test_secciones_diferidas_muestran_reintentar_si_falla_la_peticion(self):
         response = self.client.get(reverse("inicio"))
 
-        self.assertContains(response, 'hx-on::response-error=')
-        self.assertContains(response, 'hx-on::send-error=')
+        self.assertContains(response, "/static/finanzas/sections.js")
         self.assertContains(response, "No se pudo cargar Costos y pagos")
         self.assertContains(response, "No se pudo cargar Ingresos")
+        self.assertContains(response, 'data-load-error hidden role="alert"')
         self.assertEqual(response.content.count(b">Reintentar</button>"), 2)
 
     def test_post_htmx_requiere_csrf_y_usa_token_de_cabecera(self):
