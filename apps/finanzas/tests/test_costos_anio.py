@@ -119,7 +119,7 @@ class CostosAnioTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn(reverse("login"), response.url)
 
-    def test_vista_anual_usa_maximo_siete_consultas_sin_crecer_con_items(self):
+    def test_vista_anual_usa_maximo_nueve_consultas_sin_crecer_con_items(self):
         request_factory = RequestFactory()
         for cantidad in (1, 25):
             for numero in range(cantidad):
@@ -127,7 +127,7 @@ class CostosAnioTests(TestCase):
             request = request_factory.get("/costos/anio/", {"anio": "2026", "mes": "1"})
             request.user = self.usuario
 
-            with self.assertNumQueries(7):
+            with self.assertNumQueries(9):
                 response = costos_anio(request)
 
             self.assertEqual(response.status_code, 200)

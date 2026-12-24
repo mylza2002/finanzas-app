@@ -6,7 +6,15 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from apps.finanzas.models import Ingreso, Item, Movimiento
+from apps.finanzas.models import (
+    BaseVariableMensual,
+    EpisodioVariable,
+    Ingreso,
+    Item,
+    ItemPeriodo,
+    Movimiento,
+    OperacionItem,
+)
 from apps.finanzas.services.costos import fijar_costo, marcar_pago
 from apps.finanzas.services.ingresos import registrar_ingreso
 from apps.finanzas.services.movimientos import registrar_movimiento
@@ -37,6 +45,12 @@ class Command(BaseCommand):
         # Repetir el comando reconstruye solo la cuenta sintética demo.
         Movimiento.objects.filter(usuario=usuario).delete()
         Ingreso.objects.filter(usuario=usuario).delete()
+        OperacionItem.objects.filter(usuario=usuario).delete()
+        item_ids = list(Item.objects.filter(usuario=usuario).values_list("pk", flat=True))
+        episode_ids = list(EpisodioVariable.objects.filter(item_id__in=item_ids).values_list("pk", flat=True))
+        BaseVariableMensual.objects.filter(episodio_id__in=episode_ids).delete()
+        ItemPeriodo.objects.filter(item_id__in=item_ids).delete()
+        EpisodioVariable.objects.filter(pk__in=episode_ids).delete()
         Item.objects.filter(usuario=usuario).delete()
 
         items = {}
@@ -49,7 +63,7 @@ class Command(BaseCommand):
             items[item.nombre] = item
 
         for nombre, costos in seed["costo"].items():
-            if items[nombre].tipo == Item.Tipo.VARIABLE:
+            if next(definition["v"] for definition in seed["items"] if definition["n"] == nombre):
                 continue
             for mes, monto in enumerate(costos, start=1):
                 fijar_costo(items[nombre], anio, mes, monto)

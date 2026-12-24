@@ -2,15 +2,16 @@
 
 from dataclasses import dataclass
 
-from django.db.models import Sum
+from django.db.models import Prefetch, Sum
 
-from ..models import CostoMensual, Ingreso, Item, Movimiento
-from .periodos import activo_en
+from ..models import BaseVariableMensual, CostoMensual, Ingreso, Item, ItemPeriodo, Movimiento
+from .periodos import periodo_en
 
 
 @dataclass(frozen=True)
 class LineaCosto:
     item: Item
+    tipo: str
     costo: int
     pagado: bool
 
@@ -34,22 +35,47 @@ class ResumenMes:
 
 @dataclass(frozen=True)
 class DatosAnuales:
+    items: list[Item]
     lineas_por_mes: dict[int, list[LineaCosto]]
     resumenes: list[ResumenMes]
 
 
 def datos_anuales(usuario, anio: int) -> DatosAnuales:
     """Carga todos los costos, movimientos e ingresos del año en un número fijo de consultas."""
-    items = list(Item.objects.filter(usuario=usuario).order_by("orden", "id").prefetch_related("periodos"))
+    items = list(
+        Item.objects.filter(usuario=usuario)
+        .order_by("orden", "id")
+        .prefetch_related(Prefetch("periodos", queryset=ItemPeriodo.objects.select_related("episodio_variable")))
+    )
     costos = {
         (c.mes, c.item_id): c
         for c in CostoMensual.objects.filter(item__in=items, anio=anio)
     }
-    movimientos = {
-        (r["mes"], r["item_id"]): r["t"]
-        for r in Movimiento.objects.filter(usuario=usuario, anio=anio, anulado_en__isnull=True)
-        .values("mes", "item_id")
+    movimientos_registrados = {
+        (r["mes"], r["item_id"], r["episodio_variable_id"]): r["t"]
+        for r in Movimiento.objects.filter(
+            usuario=usuario, anio=anio, anulado_en__isnull=True
+        )
+        .values("mes", "item_id", "episodio_variable_id")
         .annotate(t=Sum("monto"))
+    }
+    movimientos = {
+        (mes, episodio_id): total
+        for (mes, item_id, episodio_id), total in movimientos_registrados.items()
+        if item_id is not None and episodio_id is not None
+    }
+    adicionales_por_mes = {
+        mes: total for (mes, item_id, _episodio_id), total in movimientos_registrados.items() if item_id is None
+    }
+    episodios = {
+        periodo.episodio_variable_id
+        for item in items
+        for periodo in item.periodos.all()
+        if periodo.episodio_variable_id
+    }
+    bases = {
+        (base.mes, base.episodio_id): base.monto
+        for base in BaseVariableMensual.objects.filter(episodio_id__in=episodios, anio=anio)
     }
     ingresos_por_mes_categoria = {
         (r["mes"], r["categoria"]): r["t"]
@@ -63,20 +89,21 @@ def datos_anuales(usuario, anio: int) -> DatosAnuales:
     for mes in range(1, 13):
         lineas = []
         for item in items:
-            if not activo_en(item, anio, mes):
+            periodo = periodo_en(item, anio, mes)
+            if not periodo:
                 continue
             costo_mensual = costos.get((mes, item.id))
-            costo = (
-                movimientos.get((mes, item.id), 0)
-                if item.tipo == Item.Tipo.VARIABLE
-                else (costo_mensual.monto if costo_mensual else 0)
-            )
-            lineas.append(LineaCosto(item, costo, bool(costo_mensual and costo_mensual.pagado)))
+            if periodo.tipo == Item.Tipo.VARIABLE:
+                episodio_id = periodo.episodio_variable_id
+                costo = bases.get((mes, episodio_id), 0) + movimientos.get((mes, episodio_id), 0)
+            else:
+                costo = costo_mensual.monto if costo_mensual else 0
+            lineas.append(LineaCosto(item, periodo.tipo, costo, bool(costo_mensual and costo_mensual.pagado)))
         lineas_por_mes[mes] = lineas
 
         total = sum(linea.costo for linea in lineas)
         pagado = sum(linea.costo for linea in lineas if linea.pagado)
-        adicionales = movimientos.get((mes, None), 0)
+        adicionales = adicionales_por_mes.get(mes, 0)
         sueldo = ingresos_por_mes_categoria.get((mes, Ingreso.Categoria.SUELDO), 0)
         adicional = ingresos_por_mes_categoria.get((mes, Ingreso.Categoria.ADICIONAL), 0)
         descuento = ingresos_por_mes_categoria.get((mes, Ingreso.Categoria.DESCUENTO), 0)
@@ -98,25 +125,39 @@ def datos_anuales(usuario, anio: int) -> DatosAnuales:
                 ingresos - total - adicionales,
             )
         )
-    return DatosAnuales(lineas_por_mes, resumenes)
+    return DatosAnuales(items, lineas_por_mes, resumenes)
 
 
 def detalle_mes(usuario, anio: int, mes: int) -> list[LineaCosto]:
-    items = [i for i in Item.objects.filter(usuario=usuario).prefetch_related("periodos") if activo_en(i, anio, mes)]
+    items = list(
+        Item.objects.filter(usuario=usuario)
+        .prefetch_related(Prefetch("periodos", queryset=ItemPeriodo.objects.select_related("episodio_variable")))
+    )
+    activos = [(item, periodo_en(item, anio, mes)) for item in items]
+    activos = [(item, periodo) for item, periodo in activos if periodo]
+    items = [item for item, _ in activos]
     costos = {c.item_id: c for c in CostoMensual.objects.filter(item__in=items, anio=anio, mes=mes)}
     sumas = {
-        r["item_id"]: r["t"]
+        r["episodio_variable_id"]: r["t"]
         for r in Movimiento.objects.filter(
             usuario=usuario, anio=anio, mes=mes, item__in=items, anulado_en__isnull=True
         )
-        .values("item_id")
+        .values("episodio_variable_id")
         .annotate(t=Sum("monto"))
     }
+    episodio_ids = [periodo.episodio_variable_id for _, periodo in activos if periodo.episodio_variable_id]
+    bases = {
+        base.episodio_id: base.monto
+        for base in BaseVariableMensual.objects.filter(episodio_id__in=episodio_ids, anio=anio, mes=mes)
+    }
     out = []
-    for i in items:
+    for i, periodo in activos:
         c = costos.get(i.id)
-        costo = sumas.get(i.id, 0) if i.tipo == Item.Tipo.VARIABLE else (c.monto if c else 0)
-        out.append(LineaCosto(i, costo, bool(c and c.pagado)))
+        if periodo.tipo == Item.Tipo.VARIABLE:
+            costo = bases.get(periodo.episodio_variable_id, 0) + sumas.get(periodo.episodio_variable_id, 0)
+        else:
+            costo = c.monto if c else 0
+        out.append(LineaCosto(i, periodo.tipo, costo, bool(c and c.pagado)))
     return out
 
 

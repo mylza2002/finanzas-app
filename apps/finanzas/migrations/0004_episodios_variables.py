@@ -37,6 +37,7 @@ def verificar_reversion(apps, schema_editor):
     Operacion = apps.get_model("finanzas", "OperacionItem")
     Item = apps.get_model("finanzas", "Item")
     Periodo = apps.get_model("finanzas", "ItemPeriodo")
+    Movimiento = apps.get_model("finanzas", "Movimiento")
 
     if Base.objects.exists() or Operacion.objects.exists():
         raise RuntimeError("No se revierte F3c: existen bases de conversión u operaciones de ítems que se perderían.")
@@ -44,6 +45,18 @@ def verificar_reversion(apps, schema_editor):
         tipos = set(Periodo.objects.filter(item_id=item.pk).values_list("tipo", flat=True))
         if len(tipos) > 1 or (tipos and item.tipo not in tipos):
             raise RuntimeError("No se revierte F3c: los períodos ya no caben en el tipo global anterior.")
+        if tipos == {"variable"}:
+            for movimiento in Movimiento.objects.filter(item_id=item.pk, anulado_en__isnull=True).iterator():
+                periodo = Periodo.objects.filter(
+                    item_id=item.pk,
+                    desde__lte=date(movimiento.anio, movimiento.mes, 1),
+                ).filter(
+                    models.Q(hasta__isnull=True) | models.Q(hasta__gte=date(movimiento.anio, movimiento.mes, 1))
+                ).first()
+                if periodo and movimiento.episodio_variable_id != periodo.episodio_variable_id:
+                    raise RuntimeError(
+                        "No se revierte F3c: hay movimientos variables asociados a un episodio histórico distinto."
+                    )
 
 
 class Migration(migrations.Migration):

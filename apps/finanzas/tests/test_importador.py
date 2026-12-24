@@ -6,6 +6,7 @@ from openpyxl import Workbook
 from ..importador.excel import importar, mes_de
 from ..models import Ingreso, Item, Movimiento
 from ..services.errores import ReglaDeNegocio
+from ..services.periodos import tipo_en
 from .base import Base
 
 
@@ -68,7 +69,7 @@ class ImportadorTests(Base):
             libro(ruta)
             inf = importar(ruta, self.u, 2026)
         self.assertEqual((inf.items, inf.costos, inf.pagos), (2, 24, 11))
-        self.assertEqual(Item.objects.get(nombre="Variable").tipo, "variable")
+        self.assertEqual(tipo_en(Item.objects.get(nombre="Variable"), 2026, 1), "variable")
         self.assertEqual((inf.movimientos, inf.ignoradas, len(inf.pendientes)), (3, 1, 4))
         self.assertEqual(Movimiento.objects.filter(item__nombre="Variable").count(), 2)
         self.assertEqual(inf.ingresos, 15)

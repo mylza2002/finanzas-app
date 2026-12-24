@@ -1,12 +1,13 @@
 import uuid
 
-from ..models import CostoMensual, Movimiento
+from ..models import BaseVariableMensual, CostoMensual, Movimiento
 from ..services.anios import preparar_anio
 from ..services.calculos import resumen_mes
 from ..services.conversion import cambiar_tipo
 from ..services.costos import fijar_costo, marcar_pago
 from ..services.errores import ReglaDeNegocio
 from ..services.movimientos import anular_movimiento, registrar_movimiento
+from ..services.periodos import tipo_en
 from .base import Base
 
 
@@ -22,15 +23,18 @@ class ConversionTests(Base):
         i = self.item("Arriendo")
         for m in (1, 2, 3):
             fijar_costo(i, 2026, m, 900_000)
-        cambiar_tipo(i)
-        self.assertEqual(i.tipo, "variable")
-        self.assertEqual(Movimiento.objects.filter(item=i).count(), 3)
+        cambiar_tipo(i, 2026, 1)
+        self.assertEqual(tipo_en(i, 2026, 2), "variable")
+        self.assertEqual(Movimiento.objects.filter(item=i).count(), 0)
+        self.assertEqual(BaseVariableMensual.objects.filter(episodio__item=i).count(), 3)
         self.assertEqual(resumen_mes(self.u, 2026, 2).total, 900_000)
-        cambiar_tipo(i)
-        self.assertEqual(i.tipo, "fijo")
+        cambiar_tipo(i, 2026, 1)
+        self.assertEqual(tipo_en(i, 2026, 2), "fijo")
         self.assertEqual(resumen_mes(self.u, 2026, 2).total, 900_000)
-        cambiar_tipo(i)
-        self.assertEqual(Movimiento.objects.filter(item=i).count(), 3)
+        cambiar_tipo(i, 2026, 1)
+        self.assertEqual(Movimiento.objects.filter(item=i).count(), 0)
+        self.assertEqual(BaseVariableMensual.objects.filter(episodio__item=i).count(), 6)
+        self.assertEqual(resumen_mes(self.u, 2026, 2).total, 900_000)
 
     def test_conversiones_ignoran_movimientos_anulados_en_ambos_sentidos(self):
         fijo = self.item("Arriendo")
@@ -40,15 +44,16 @@ class ConversionTests(Base):
         anulado.item = fijo
         anulado.save(update_fields=["item"])
         anular_movimiento(self.u, anulado.id)
-        cambiar_tipo(fijo)
+        cambiar_tipo(fijo, 2026, 2)
         activos = Movimiento.objects.filter(item=fijo, anulado_en__isnull=True)
-        self.assertEqual(list(activos.values_list("monto", flat=True)), [900_000])
+        self.assertEqual(list(activos.values_list("monto", flat=True)), [])
+        self.assertEqual(resumen_mes(self.u, 2026, 2).total, 900_000)
 
         variable = self.item("Servicios", "variable")
         activo, _ = registrar_movimiento(self.u, anio=2026, mes=3, monto=120_000, item=variable)
         eliminado, _ = registrar_movimiento(self.u, anio=2026, mes=3, monto=880_000, item=variable)
         anular_movimiento(self.u, eliminado.id)
-        cambiar_tipo(variable)
+        cambiar_tipo(variable, 2026, 1)
         self.assertEqual(CostoMensual.objects.get(item=variable, anio=2026, mes=3).monto, activo.monto)
 
 

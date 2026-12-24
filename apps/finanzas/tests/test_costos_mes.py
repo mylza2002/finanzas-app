@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from ..models import Item, Movimiento
 from ..services.movimientos import registrar_movimiento
-from ..services.periodos import activo_en, archivar, crear_item
+from ..services.periodos import activo_en, archivar, crear_item, tipo_en
 
 
 class CostosMesBase(TestCase):
@@ -45,7 +45,7 @@ class CostosMesTests(CostosMesBase):
         )
         self.assertRedirects(creado, "/?anio=2026&mes=3")
         variable = Item.objects.get(usuario=self.usuario, nombre="Mercado demo")
-        self.assertEqual(variable.tipo, Item.Tipo.VARIABLE)
+        self.assertEqual(tipo_en(variable, self.anio, self.mes), Item.Tipo.VARIABLE)
 
         inactivo = crear_item(self.usuario, "Seguro", Item.Tipo.FIJO, self.anio, 1)
         archivar(inactivo, self.anio, 1)

@@ -27,15 +27,29 @@
           {% for linea in lineas %}
             <tr>
               <th scope="row">
-                {% if linea.item.tipo == "variable" %}
+                <span class="item-row-name">
+                {% if linea.tipo == "variable" %}
                   <details class="item-detail">
                     <summary>{{ linea.item.nombre }} <span class="muted">· {{ movimientos_por_item|get_item:linea.item.id|length }} gastos</span></summary>
                     {% include "partials/movimientos_detalle.html" with movimientos=movimientos_por_item|get_item:linea.item.id item_id=linea.item.id %}
                   </details>
                 {% else %}{{ linea.item.nombre }}{% endif %}
+                </span>
+                <div class="item-row-actions">
+                  {% with impacto=impactos_archivo|get_item:linea.item.id %}
+                  <form method="post" action="{% url 'operar_item' linea.item.id anio mes 'archivar' %}" onsubmit="return confirm('Archivar {{ linea.item.nombre }} después de {{ mes_nombre }} {{ anio }}. {% if impacto.costos or impacto.movimientos %}Quedarán inactivos {{ impacto.costos }} costos ({{ impacto.pagos }} pagados) y {{ impacto.movimientos }} gastos futuros; se conservan.{% else %}No hay costos ni gastos futuros en el período.{% endif %} ¿Continuar?')">
+                    {% csrf_token %}<input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="mes" value="{{ mes }}">
+                    <button class="item-icon-button" type="submit" aria-label="Archivar {{ linea.item.nombre }} después de {{ mes_nombre }} {{ anio }}" title="Archivar desde el mes siguiente">⊖</button>
+                  </form>
+                  {% endwith %}
+                  <form method="post" action="{% url 'operar_item' linea.item.id anio mes 'convertir' %}" onsubmit="return confirm('Cambiar {{ linea.item.nombre }} a {% if linea.tipo == 'fijo' %}variable{% else %}fijo{% endif %} desde {{ mes_nombre }} {{ anio }} inclusive. ¿Continuar?')">
+                    {% csrf_token %}<input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="mes" value="{{ mes }}">
+                    <button class="item-icon-button" type="submit" aria-label="Cambiar tipo de {{ linea.item.nombre }} desde {{ mes_nombre }} {{ anio }}" title="Cambiar fijo o variable">⇄</button>
+                  </form>
+                </div>
               </th>
               <td>
-                {% if linea.item.tipo == "fijo" %}
+                {% if linea.tipo == "fijo" %}
                   <form class="inline-form" method="post" action="{% url 'fijar_costo' linea.item.id anio mes %}">
                     {% csrf_token %}<label class="visually-hidden" for="costo-{{ linea.item.id }}">Costo mensual de {{ linea.item.nombre }} (COP)</label>
                     <input id="costo-{{ linea.item.id }}" type="number" name="monto" min="0" step="1" value="{% if costo_error_item == linea.item.id %}{{ costo_form.monto.value|default:'' }}{% else %}{{ linea.costo }}{% endif %}" required>
@@ -83,4 +97,5 @@
     </select>
     <button class="button button-primary" type="submit">Agregar ítem</button>
   </form>
+  {% include "partials/items_inactivos.html" %}
   </div>

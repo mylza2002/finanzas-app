@@ -14,7 +14,6 @@ class Item(models.Model):
 
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="items")
     nombre = models.CharField(max_length=120)
-    tipo = models.CharField(max_length=10, choices=Tipo.choices, default=Tipo.FIJO)
     redondeado = models.BigIntegerField(default=0, help_text='Columna "Valores redondeados" del Excel')
     orden = models.PositiveIntegerField(default=0)
     version = models.PositiveBigIntegerField(default=0, help_text="Versión de coordinación para operaciones de dominio")
@@ -43,7 +42,14 @@ class ItemPeriodo(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=Q(hasta__isnull=True) | Q(hasta__gte=F("desde")), name="ck_periodo_hasta_ge_desde"
-            )
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(tipo=Item.Tipo.FIJO, episodio_variable__isnull=True)
+                    | Q(tipo=Item.Tipo.VARIABLE, episodio_variable__isnull=False)
+                ),
+                name="ck_periodo_tipo_episodio",
+            ),
         ]
         # En PostgreSQL se añade además una restricción EXCLUDE contra traslapes (migración 0002).
 

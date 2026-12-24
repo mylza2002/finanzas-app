@@ -1,3 +1,4 @@
+from datetime import date
 from urllib.parse import urlencode
 
 from django.contrib import messages
@@ -9,14 +10,16 @@ from django.utils import timezone
 from django.views.decorators.vary import vary_on_headers
 
 from .forms import CostoForm, GastoForm, IngresoForm, ItemForm, MovimientoEdicionForm, PagoForm
-from .models import CostoMensual, Ingreso, Item, Movimiento
-from .services.anios import preparar_anio
+from .models import Ingreso, Item, Movimiento, OperacionItem
+from .services.anios import hay_costos_fijos_en_anio, preparar_anio
 from .services.calculos import datos_anuales, detalle_mes, resumen_mes
+from .services.conversion import cambiar_tipo
 from .services.costos import fijar_costo, marcar_pago
 from .services.errores import ReglaDeNegocio
 from .services.ingresos import registrar_ingreso
 from .services.movimientos import anular_movimiento, editar_movimiento, registrar_movimiento, restaurar_movimiento
-from .services.periodos import activar, activo_en, crear_item
+from .services.operaciones_items import deshacer_operacion
+from .services.periodos import activar, activo_en, archivar, crear_item, impactos_archivo, ultimo_tipo_conocido
 
 MESES = (
     "Enero",
@@ -59,9 +62,38 @@ def _render_form(request, template, context, form, status=200):
     return render(request, template, context, status=status)
 
 
+def _operacion_para_deshacer(request):
+    session = getattr(request, "session", None)
+    if session is None:
+        return None
+    operacion_id = session.get("operacion_item_para_deshacer")
+    if not operacion_id:
+        return None
+    operacion = OperacionItem.objects.filter(
+        pk=operacion_id, usuario=request.user, estado=OperacionItem.Estado.EJECUTADA
+    ).select_related("item").first()
+    if operacion is None:
+        session.pop("operacion_item_para_deshacer", None)
+    elif operacion.vence_en <= timezone.now():
+        operacion.estado = OperacionItem.Estado.EXPIRADA
+        operacion.save(update_fields=["estado"])
+        session.pop("operacion_item_para_deshacer", None)
+        operacion = None
+    return operacion
+
+
+def _items_inactivos(usuario, anio, mes, items=None):
+    if items is None:
+        items = list(Item.objects.filter(usuario=usuario).prefetch_related("periodos"))
+    inactivos = [item for item in items if not activo_en(item, anio, mes)]
+    for item in inactivos:
+        item.tipo_sugerido = ultimo_tipo_conocido(item, anio, mes)
+        item.tipo_sugerido_display = "Variable" if item.tipo_sugerido == Item.Tipo.VARIABLE else "Fijo"
+    return inactivos
+
+
 def _costos_context(request, anio, mes):
     lineas = detalle_mes(request.user, anio, mes)
-    items_usuario = list(Item.objects.filter(usuario=request.user).prefetch_related("periodos"))
     movimientos = list(
         Movimiento.objects.filter(usuario=request.user, anio=anio, mes=mes, anulado_en__isnull=True)
         .select_related("item")
@@ -74,12 +106,14 @@ def _costos_context(request, anio, mes):
             adicionales.append(movimiento)
         elif movimiento.item_id in por_item:
             por_item[movimiento.item_id].append(movimiento)
+    items_inactivos = _items_inactivos(request.user, anio, mes)
     contexto = {
         "anio": anio,
         "mes": mes,
         "mes_nombre": MESES[mes - 1],
         "lineas": lineas,
-        "items_inactivos": [item for item in items_usuario if not activo_en(item, anio, mes)],
+        "items_inactivos": items_inactivos,
+        "impactos_archivo": impactos_archivo([linea.item for linea in lineas], anio, mes),
         "resumen": resumen_mes(request.user, anio, mes),
         "movimientos_por_item": por_item,
         "movimientos_adicionales": adicionales,
@@ -133,7 +167,8 @@ def inicio(request):
             "saldo_actual": sum(item.saldo_actual for item in datos.resumenes),
             "pendiente": sum(item.pendiente for item in datos.resumenes),
         },
-        "gasto_form": GastoForm(usuario=request.user, initial={"anio": anio, "mes": mes}),
+        "gasto_form": GastoForm(usuario=request.user, anio=anio, mes=mes, initial={"anio": anio, "mes": mes}),
+        "operacion_item_para_deshacer": _operacion_para_deshacer(request),
         "sin_datos": not Item.objects.filter(usuario=request.user).exists()
         and not Ingreso.objects.filter(usuario=request.user).exists()
         and not request.user.movimientos.filter(anulado_en__isnull=True).exists(),
@@ -146,6 +181,7 @@ def inicio(request):
 def costos(request):
     anio, mes = _periodo(request)
     contexto = _costos_context(request, anio, mes)
+    contexto["operacion_item_para_deshacer"] = _operacion_para_deshacer(request)
     if request.method == "POST":
         if request.POST.get("modo") == "activar":
             try:
@@ -157,12 +193,16 @@ def costos(request):
             if item is None:
                 messages.error(request, "El ítem no está disponible para esta cuenta.")
                 return _periodo_redirect("inicio", anio, mes)
+            tipo_activacion = request.POST.get("tipo_activacion") or None
             try:
-                activar(item, anio, mes)
+                periodo = activar(item, anio, mes, tipo_activacion)
             except ReglaDeNegocio as exc:
                 messages.error(request, str(exc))
             else:
                 messages.success(request, f"{item.nombre} se activó desde {MESES[mes - 1]} {anio}.")
+                operacion = getattr(periodo, "operacion", None)
+                if operacion:
+                    request.session["operacion_item_para_deshacer"] = operacion.id
             destino = "inicio" if request.POST.get("origen") == "pagina_unica" else "costos"
             return _periodo_redirect(destino, anio, mes)
 
@@ -210,7 +250,20 @@ def costos_anio(request):
     for item in items:
         celdas = [lineas_por_mes[mes].get(item.id) for mes in range(1, 13)]
         if any(celdas):
-            filas.append({"item": item, "celdas": celdas, "total": sum(c.costo for c in celdas if c)})
+            tipo_seleccionado = celdas[mes_seleccionado - 1]
+            filas.append(
+                {
+                    "item": item,
+                    "celdas": celdas,
+                    "tipo": tipo_seleccionado.tipo if tipo_seleccionado else None,
+                    "tipo_display": (
+                        "Variable" if tipo_seleccionado and tipo_seleccionado.tipo == Item.Tipo.VARIABLE
+                        else "Fijo" if tipo_seleccionado
+                        else "Inactivo"
+                    ),
+                    "total": sum(c.costo for c in celdas if c),
+                }
+            )
 
     etiquetas = (
         ("Total de costos", "total"),
@@ -256,7 +309,7 @@ def costos_anio(request):
                 (linea for linea in datos.lineas_por_mes[mes_seleccionado] if linea.item.id == item_popup_id),
                 None,
             )
-            if linea_popup and linea_popup.item.tipo == Item.Tipo.VARIABLE:
+            if linea_popup and linea_popup.tipo == Item.Tipo.VARIABLE:
                 movimientos_popup = list(
                     Movimiento.objects.filter(
                         usuario=request.user,
@@ -269,6 +322,8 @@ def costos_anio(request):
 
     contexto = {
             "anio": anio,
+            "mes": mes_seleccionado,
+            "vista_anual": True,
             "meses": range(1, 13),
             "mes_seleccionado": mes_seleccionado,
             "mes_nombre": MESES[mes_seleccionado - 1],
@@ -280,12 +335,17 @@ def costos_anio(request):
             "linea_popup": linea_popup,
             "movimientos_popup": movimientos_popup,
             "preparados": request.GET.get("preparados"),
-            "tiene_costos_fijos_previos": CostoMensual.objects.filter(
-                item__usuario=request.user,
-                item__tipo=Item.Tipo.FIJO,
-                anio=anio - 1,
-            ).exists(),
+            "items_inactivos": _items_inactivos(request.user, anio, mes_seleccionado, datos.items),
+            "tiene_costos_fijos_previos": hay_costos_fijos_en_anio(request.user, anio - 1),
         }
+    for fila in filas:
+        fila["linea_seleccionada"] = lineas_por_mes[mes_seleccionado].get(fila["item"].id)
+    contexto["impactos_archivo"] = impactos_archivo(
+        [fila["linea_seleccionada"].item for fila in filas if fila["linea_seleccionada"]],
+        anio,
+        mes_seleccionado,
+    )
+    contexto["operacion_item_para_deshacer"] = _operacion_para_deshacer(request)
     template = "partials/costos_anio_panel.html" if request.headers.get("HX-Request") == "true" else "costos_anio.html"
     return render(request, template, contexto)
 
@@ -427,6 +487,56 @@ def ingresos(request):
 
 
 @login_required
+def operar_item_view(request, item_id, anio, mes, accion):
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    item = Item.objects.filter(usuario=request.user, pk=item_id).first()
+    if item is None:
+        raise Http404
+    anio, mes = int(anio), int(mes)
+    try:
+        if accion == "archivar":
+            operacion = archivar(item, anio, mes)
+            mensaje = f"{item.nombre} permanecerá activo hasta {MESES[mes - 1]} {anio}; después quedará inactivo."
+        elif accion == "convertir":
+            periodo = cambiar_tipo(item, anio, mes)
+            operacion = getattr(periodo, "operacion", None)
+            mensaje = f"{item.nombre} cambió a {periodo.get_tipo_display()} desde {MESES[mes - 1]} {anio}."
+        elif accion == "activar":
+            tipo = request.POST.get("tipo_activacion")
+            periodo = activar(item, anio, mes, tipo)
+            operacion = periodo.operacion
+            periodo = item.periodos.filter(desde__lte=date(anio, mes, 1)).order_by("-desde").first()
+            mensaje = f"{item.nombre} se activó como {periodo.get_tipo_display()} desde {MESES[mes - 1]} {anio}."
+        else:
+            return HttpResponseNotAllowed(["POST"])
+    except ReglaDeNegocio as exc:
+        messages.error(request, str(exc))
+    else:
+        if operacion:
+            request.session["operacion_item_para_deshacer"] = operacion.id
+        messages.success(request, mensaje)
+    vista = "costos_anio" if request.POST.get("vista") == "anio" else "inicio"
+    return _periodo_redirect(vista, anio, mes)
+
+
+@login_required
+def deshacer_operacion_item_view(request, operacion_id):
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    anio, mes = _periodo(request)
+    try:
+        deshacer_operacion(request.user, operacion_id)
+    except ReglaDeNegocio as exc:
+        messages.error(request, str(exc))
+    else:
+        request.session.pop("operacion_item_para_deshacer", None)
+        messages.success(request, "Se deshizo la operación del ítem.")
+    vista = "costos_anio" if request.POST.get("vista") == "anio" else "inicio"
+    return _periodo_redirect(vista, anio, mes)
+
+
+@login_required
 def gastos(request):
     anio, mes = _periodo(request)
     movimientos = request.user.movimientos.filter(
@@ -434,7 +544,10 @@ def gastos(request):
     ).select_related("item").order_by("-id")
     contexto = {"anio": anio, "mes": mes, "mes_nombre": MESES[mes - 1], "movimientos": movimientos}
     return _render_form(
-        request, "gastos.html", contexto, GastoForm(usuario=request.user, initial={"anio": anio, "mes": mes})
+        request,
+        "gastos.html",
+        contexto,
+        GastoForm(usuario=request.user, anio=anio, mes=mes, initial={"anio": anio, "mes": mes}),
     )
 
 
@@ -443,7 +556,7 @@ def registrar_gasto_view(request):
     if request.method != "POST":
         return HttpResponseNotAllowed(["POST"])
     anio, mes = _periodo(request)
-    form = GastoForm(request.POST, usuario=request.user)
+    form = GastoForm(request.POST, usuario=request.user, anio=anio, mes=mes)
     if form.is_valid():
         try:
             datos = {key: value for key, value in form.cleaned_data.items() if key not in {"anio", "mes"}}
